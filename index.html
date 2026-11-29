@@ -2784,94 +2784,116 @@ function generarCotidianoCuadernosPDF(grade, period) {
   `);
   ventana.document.close();
 }
-function generarCotidianoCuadernosPDF(grade, period) {
+        
+function buscarObservacionPorId(inst, sec, period, obsId) {
+  const fuentes = [
+    sec?.observations, sec?.observaciones, sec?.dailywork, sec?.dailyWork, sec?.cotidiano,
+    sec?.periods?.[period]?.observations, sec?.periods?.[period]?.dailywork,
+    inst?.observations, inst?.observaciones, inst?.dailywork, inst?.dailyWork, inst?.cotidiano,
+    inst?.periods?.[period]?.observations, inst?.periods?.[period]?.dailywork
+  ];
+
+  for (const f of fuentes) {
+    if (!f) continue;
+    const arr = Array.isArray(f) ? f : (typeof f === "object" ? Object.values(f) : []);
+    const found = arr.find(item => item && typeof item === "object" && String(item.id) === String(obsId));
+    if (found) return found;
+  }
+  return null;
+}
+
+function abrirEditarIndicadorCotidiano(obsId) {
   const inst = typeof getActiveInstitution === "function" ? getActiveInstitution() : null;
   if (!inst) return;
 
-  const seleccionados = Array.from(document.querySelectorAll(".cot-item-check:checked")).map(el => el.value);
   const sec = typeof getActiveSection === "function" ? getActiveSection() : null;
-  const periodoTexto = period === "P2" ? "II Periodo" : "I Periodo";
+  const period = typeof getActivePeriod === "function" ? getActivePeriod() : "P1";
 
-  const estudiantes = (inst.students || inst.estudiantes || [])
-    .filter(st => !sec || !st.sectionId || st.sectionId === sec.id)
-    .sort((a, b) => (a.name || a.nombre || "").localeCompare(b.name || b.nombre || "", "es"));
+  const obs = buscarObservacionPorId(inst, sec, period, obsId) || window.activeObservation || null;
+  const tituloActual = obs?.title ?? obs?.titulo ?? obs?.indicator ?? obs?.indicador ?? "";
+  const fechaActual = obs?.date ?? obs?.fecha ?? obs?.day ?? "";
 
-  const modalEl = document.getElementById("cotidianoPdfSelectorModal");
-  if (modalEl) modalEl.remove();
+  let modal = document.getElementById("editarIndicadorCotidianoModal");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "editarIndicadorCotidianoModal";
+    modal.className = "fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4";
+    document.body.appendChild(modal);
+  }
 
-  if (estudiantes.length === 0) {
-    alert("No hay estudiantes en esta sección para generar el PDF.");
+  modal.innerHTML = `
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="text-base font-bold text-slate-900">Editar Indicador / Observación</h3>
+        <button type="button" onclick="document.getElementById('editarIndicadorCotidianoModal').remove()" class="text-slate-400 hover:text-slate-700 font-bold text-lg px-2">&times;</button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Indicador / Criterio</label>
+          <textarea id="editObsTituloInput" rows="3" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:border-indigo-500">${String(tituloActual).replace(/</g, "&lt;")}</textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Fecha</label>
+          <input id="editObsFechaInput" type="text" value="${String(fechaActual).replace(/"/g, "&quot;")}" placeholder="Ej. 2026-03-10 o 10/03" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:border-indigo-500">
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+        <button type="button" onclick="document.getElementById('editarIndicadorCotidianoModal').remove()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200">
+          Cancelar
+        </button>
+        <button type="button" onclick="guardarEdicionIndicadorCotidiano('${obsId}', '${period}')" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700">
+          Guardar cambios
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+function guardarEdicionIndicadorCotidiano(obsId, period) {
+  const tituloEl = document.getElementById("editObsTituloInput");
+  const fechaEl = document.getElementById("editObsFechaInput");
+  if (!tituloEl) return;
+
+  const nuevoTitulo = tituloEl.value.trim();
+  const nuevaFecha = (fechaEl ? fechaEl.value : "").trim();
+
+  if (!nuevoTitulo) {
+    alert("El indicador o criterio no puede estar vacío.");
     return;
   }
 
-  const fechaHoy = new Date().toLocaleDateString("es-CR", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit"
-  });
+  const inst = typeof getActiveInstitution === "function" ? getActiveInstitution() : null;
+  const sec = typeof getActiveSection === "function" ? getActiveSection() : null;
+  const obs = inst ? buscarObservacionPorId(inst, sec, period, obsId) : null;
 
-  const filtroResumen = seleccionados.length > 0
-    ? seleccionados.join(" • ")
-    : `Evaluación de Cotidiano (${periodoTexto})`;
+  if (obs && typeof obs === "object") {
+    if ("title" in obs) obs.title = nuevoTitulo;
+    if ("titulo" in obs) obs.titulo = nuevoTitulo;
+    if ("indicator" in obs) obs.indicator = nuevoTitulo;
+    if ("indicador" in obs) obs.indicador = nuevoTitulo;
+    if (!("title" in obs || "titulo" in obs || "indicator" in obs || "indicador" in obs)) {
+      obs.title = nuevoTitulo;
+    }
 
-  const fichasHTML = estudiantes.map(st => {
-    const nombreEst = st.name || st.nombre || "Estudiante";
-    const calc = typeof calculateStudentScores === "function"
-      ? calculateStudentScores(inst, st, period)
-      : (typeof calcularNotasEstudiante === "function" ? calcularNotasEstudiante(inst, st, period) : {});
+    if (nuevaFecha) {
+      if ("date" in obs) obs.date = nuevaFecha;
+      if ("fecha" in obs) obs.fecha = nuevaFecha;
+      if (!("date" in obs || "fecha" in obs)) {
+        obs.fecha = nuevaFecha;
+        obs.date = nuevaFecha;
+      }
+    }
+  }
 
-    const cotidianoPts = Number(calc.dailywork ?? calc.cotidiano ?? 0).toFixed(2);
+  if (typeof saveData === "function") saveData();
+  if (typeof persistData === "function") persistData();
+  if (typeof renderDailyWorkTab === "function") renderDailyWorkTab();
+  if (typeof renderAll === "function") renderAll();
 
-    return `
-      <div class="ficha-cuaderno">
-        <div class="ficha-cabecera">
-          <div>
-            <strong>${inst.school || inst.nombre || "Centro Educativo"}</strong> — ${inst.teacher || inst.docente || ""} (${inst.subject || inst.asignatura || ""})
-          </div>
-          <div><strong>Fecha:</strong> ${fechaHoy}</div>
-        </div>
-        <div class="ficha-alumno">
-          <span><strong>Estudiante:</strong> ${nombreEst}</span>
-          <span><strong>Sección:</strong> ${sec ? sec.name : grade + ".º"} &nbsp;|&nbsp; <strong>Periodo:</strong> ${periodoTexto}</span>
-        </div>
-        <div class="ficha-detalle">
-          <div><strong>Observaciones / Indicadores incluidos:</strong> ${filtroResumen}</div>
-          <div class="puntaje-box"><strong>Cotidiano (60%):</strong> ${cotidianoPts}</div>
-        </div>
-        <div class="linea-corte">✂ - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -</div>
-      </div>
-    `;
-  }).join("");
-
-  const ventana = window.open("", "_blank");
-  ventana.document.write(`
-    <!DOCTYPE html>
-    <html lang="es">
-    <head>
-      <meta charset="UTF-8">
-      <title>Cotidiano para Cuadernos - ${sec ? sec.name : grade + ".º"}</title>
-      <style>
-        body { font-family: Arial, sans-serif; color: #0f172a; margin: 18px; }
-        .ficha-cuaderno { border: 1px dashed #64748b; border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; background: #fff; page-break-inside: avoid; }
-        .ficha-cabecera { display: flex; justify-content: space-between; font-size: 11px; color: #475569; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; margin-bottom: 6px; }
-        .ficha-alumno { display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 6px; }
-        .ficha-detalle { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 11.5px; background: #f8fafc; padding: 8px 10px; border-radius: 6px; }
-        .puntaje-box { white-space: nowrap; background: #eef2ff; border: 1px solid #c7d2fe; padding: 4px 8px; border-radius: 6px; font-size: 12px; }
-        .linea-corte { font-size: 10px; color: #94a3b8; text-align: center; margin-top: 8px; overflow: hidden; white-space: nowrap; }
-        @media print { .no-print { display: none; } body { margin: 8px; } }
-      </style>
-    </head>
-    <body>
-      <div class="no-print" style="margin-bottom: 12px; text-align: right;">
-        <button onclick="window.print()" style="background:#4f46e5; color:#fff; border:none; padding:8px 16px; border-radius:6px; cursor:pointer; font-weight:bold;">
-          Guardar como PDF / Imprimir
-        </button>
-      </div>
-      ${fichasHTML}
-    </body>
-    </html>
-  `);
-  ventana.document.close();
+  const modalEl = document.getElementById("editarIndicadorCotidianoModal");
+  if (modalEl) modalEl.remove();
 }
         
         function exportLogbookToCSV() {
