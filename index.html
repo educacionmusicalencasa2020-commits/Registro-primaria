@@ -2549,7 +2549,6 @@
     }
   }
 
-  // Respaldo si las listas están anidadas por grado/sección
   if (estudiantes.length === 0 && Array.isArray(inst.sections)) {
     const secMatch = inst.sections.find(s => sec && s.id === sec.id);
     if (secMatch && Array.isArray(secMatch.students)) {
@@ -2561,54 +2560,75 @@
     (a.name || a.nombre || "").localeCompare(b.name || b.nombre || "", "es")
   );
 
-  // 2. Recolectar fechas / indicadores para poder filtrar meses o criterios ya entregados
+  // 2. Leer observaciones/indicadores directamente desde la interfaz de #tab-dailywork
   const observaciones = [];
-  const clavesVistas = new Set();
+  const textosVistos = new Set();
 
-  const agregarObs = (obs, idx) => {
-    if (!obs || typeof obs !== "object") return;
-    const fecha = obs.date || obs.fecha || obs.day || "";
-    const indicador = obs.indicator || obs.indicador || obs.criterion || obs.criterio || obs.title || obs.titulo || obs.observation || obs.observacion || obs.name || "";
-    const etiqueta = [fecha, indicador].filter(Boolean).join(" • ") || `Observación #${idx + 1}`;
-    const idUnico = String(obs.id ?? `${etiqueta}__${idx}`);
-    if (!clavesVistas.has(idUnico)) {
-      clavesVistas.add(idUnico);
-      observaciones.push({
-        id: idUnico,
-        etiqueta,
-        fecha: String(fecha),
-        indicador: String(indicador),
-        raw: obs
-      });
-    }
-  };
+  const tabDailywork = document.getElementById("tab-dailywork");
+  if (tabDailywork) {
+    // Busca botones o tarjetas que contengan "OBS." o fecha/indicador dentro del selector de observaciones
+    const candidatos = Array.from(tabDailywork.querySelectorAll("button, [role='button'], .obs-item, .observation-item, [data-obs-id], [data-observation-id]"));
 
-  const posiblesFuentesObs = [
-    sec?.observations,
-    sec?.observaciones,
-    sec?.dailywork,
-    sec?.dailyWork,
-    sec?.cotidiano,
-    sec?.periods?.[period]?.observations,
-    sec?.periods?.[period]?.dailywork,
-    inst.observations,
-    inst.observaciones,
-    inst.dailywork,
-    inst.dailyWork,
-    inst.cotidiano,
-    inst.periods?.[period]?.observations,
-    inst.periods?.[period]?.dailywork
-  ];
+    candidatos.forEach((el, idx) => {
+      // Ignorar los botones principales de acción o niveles
+      if (el.closest("#cotidianoPdfSelectorModal")) return;
+      const textoLimpio = (el.innerText || el.textContent || "")
+        .replace(/\s+/g, " ")
+        .trim();
 
-  posiblesFuentesObs.forEach(fuente => {
-    if (!fuente) return;
-    const arr = Array.isArray(fuente) ? fuente : (typeof fuente === "object" ? Object.values(fuente) : []);
-    arr.forEach(agregarObs);
-  });
+      if (!textoLimpio) return;
+
+      const esTarjetaObs =
+        /obs\.?\s*#?\d+/i.test(textoLimpio) ||
+        /\b\d{1,2}\/\d{1,2}(\/\d{2,4})?\b/.test(textoLimpio) ||
+        el.hasAttribute("data-obs-id") ||
+        el.hasAttribute("data-observation-id");
+
+      if (esTarjetaObs && !textoLimpio.includes("+ Nueva Observación") && !textoLimpio.includes("Observaciones Cotidiano")) {
+        if (!textosVistos.has(textoLimpio)) {
+          textosVistos.add(textoLimpio);
+          observaciones.push({
+            id: el.getAttribute("data-obs-id") || el.getAttribute("data-observation-id") || `dom-obs-${idx}`,
+            etiqueta: textoLimpio,
+            fecha: (textoLimpio.match(/\b\d{1,2}\/\d{1,2}(\/\d{2,4})?\b/) || [""])[0],
+            indicador: textoLimpio
+          });
+        }
+      }
+    });
+  }
+
+  // 3. Respaldo desde el objeto de la institución/sección si no se leyeron desde el DOM
+  if (observaciones.length === 0) {
+    const explorar = (nodo, prof = 0) => {
+      if (!nodo || prof > 4) return;
+      if (Array.isArray(nodo)) {
+        nodo.forEach((item, i) => {
+          if (item && typeof item === "object") {
+            const f = item.date || item.fecha || item.day || "";
+            const ind = item.indicator || item.indicador || item.criterion || item.criterio || item.title || item.titulo || item.name || "";
+            const etq = [f, ind].filter(Boolean).join(" — ");
+            if (etq && !textosVistos.has(etq)) {
+              textosVistos.add(etq);
+              observaciones.push({ id: String(item.id ?? i), etiqueta: etq, fecha: String(f), indicador: String(ind) });
+            }
+          }
+          explorar(item, prof + 1);
+        });
+      } else if (typeof nodo === "object") {
+        Object.entries(nodo).forEach(([k, v]) => {
+          if (["students", "estudiantes", "attendance", "asistencia", "logbook", "bitacora"].includes(k)) return;
+          if (v && typeof v === "object") explorar(v, prof + 1);
+        });
+      }
+    };
+
+    [sec, inst].forEach(fuente => explorar(fuente, 0));
+  }
 
   return { estudiantes, observaciones };
 }
-
+        
 function abrirSelectorCotidianoPDF() {
   const inst = typeof getActiveInstitution === "function" ? getActiveInstitution() : null;
   if (!inst) return;
