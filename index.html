@@ -2532,7 +2532,84 @@
   ventana.document.close();
 }
 
-        function abrirSelectorCotidianoPDF() {
+    function obtenerDatosSeccionCotidiano(inst, sec, grade, period) {
+  // 1. Obtener TODOS los estudiantes de la sección activa
+  let estudiantes = [];
+  const posiblesListasEstudiantes = [
+    sec?.students,
+    sec?.estudiantes,
+    Array.isArray(inst.students) ? inst.students.filter(s => !sec || !s.sectionId || s.sectionId === sec.id) : null,
+    Array.isArray(inst.estudiantes) ? inst.estudiantes.filter(s => !sec || !s.sectionId || s.sectionId === sec.id) : null
+  ];
+
+  for (const lista of posiblesListasEstudiantes) {
+    if (Array.isArray(lista) && lista.length > 0) {
+      estudiantes = lista;
+      break;
+    }
+  }
+
+  // Respaldo si las listas están anidadas por grado/sección
+  if (estudiantes.length === 0 && Array.isArray(inst.sections)) {
+    const secMatch = inst.sections.find(s => sec && s.id === sec.id);
+    if (secMatch && Array.isArray(secMatch.students)) {
+      estudiantes = secMatch.students;
+    }
+  }
+
+  estudiantes = [...estudiantes].sort((a, b) =>
+    (a.name || a.nombre || "").localeCompare(b.name || b.nombre || "", "es")
+  );
+
+  // 2. Recolectar fechas / indicadores para poder filtrar meses o criterios ya entregados
+  const observaciones = [];
+  const clavesVistas = new Set();
+
+  const agregarObs = (obs, idx) => {
+    if (!obs || typeof obs !== "object") return;
+    const fecha = obs.date || obs.fecha || obs.day || "";
+    const indicador = obs.indicator || obs.indicador || obs.criterion || obs.criterio || obs.title || obs.titulo || obs.observation || obs.observacion || obs.name || "";
+    const etiqueta = [fecha, indicador].filter(Boolean).join(" • ") || `Observación #${idx + 1}`;
+    const idUnico = String(obs.id ?? `${etiqueta}__${idx}`);
+    if (!clavesVistas.has(idUnico)) {
+      clavesVistas.add(idUnico);
+      observaciones.push({
+        id: idUnico,
+        etiqueta,
+        fecha: String(fecha),
+        indicador: String(indicador),
+        raw: obs
+      });
+    }
+  };
+
+  const posiblesFuentesObs = [
+    sec?.observations,
+    sec?.observaciones,
+    sec?.dailywork,
+    sec?.dailyWork,
+    sec?.cotidiano,
+    sec?.periods?.[period]?.observations,
+    sec?.periods?.[period]?.dailywork,
+    inst.observations,
+    inst.observaciones,
+    inst.dailywork,
+    inst.dailyWork,
+    inst.cotidiano,
+    inst.periods?.[period]?.observations,
+    inst.periods?.[period]?.dailywork
+  ];
+
+  posiblesFuentesObs.forEach(fuente => {
+    if (!fuente) return;
+    const arr = Array.isArray(fuente) ? fuente : (typeof fuente === "object" ? Object.values(fuente) : []);
+    arr.forEach(agregarObs);
+  });
+
+  return { estudiantes, observaciones };
+}
+
+function abrirSelectorCotidianoPDF() {
   const inst = typeof getActiveInstitution === "function" ? getActiveInstitution() : null;
   if (!inst) return;
 
@@ -2540,29 +2617,7 @@
   const grade = typeof getActiveGrade === "function" ? getActiveGrade() : "1";
   const period = typeof getActivePeriod === "function" ? getActivePeriod() : "P1";
 
-  // Buscar observaciones/indicadores en las estructuras posibles del estado
-  const clavesEncontradas = new Set();
-  const posiblesFuentes = [
-    inst.observations,
-    inst.observaciones,
-    inst.dailywork,
-    inst.dailyWork,
-    inst.cotidiano
-  ];
-
-  posiblesFuentes.forEach(fuente => {
-    if (!fuente) return;
-    const items = Array.isArray(fuente) ? fuente : Object.values(fuente);
-    items.forEach(obs => {
-      if (!obs || typeof obs !== "object") return;
-      const fecha = obs.date || obs.fecha || "";
-      const texto = obs.indicator || obs.indicador || obs.criterion || obs.criterio || obs.title || obs.titulo || obs.name || "";
-      const etiqueta = [fecha, texto].filter(Boolean).join(" — ");
-      if (etiqueta) clavesEncontradas.add(etiqueta);
-    });
-  });
-
-  const opciones = Array.from(clavesEncontradas);
+  const { estudiantes, observaciones } = obtenerDatosSeccionCotidiano(inst, sec, grade, period);
 
   let modal = document.getElementById("cotidianoPdfSelectorModal");
   if (!modal) {
@@ -2572,28 +2627,28 @@
     document.body.appendChild(modal);
   }
 
-  const checkboxesHTML = opciones.length > 0
-    ? opciones.map(op => `
+  const checkboxesHTML = observaciones.length > 0
+    ? observaciones.map(obs => `
         <label class="flex items-center gap-2.5 p-2 rounded-lg hover:bg-slate-50 border border-slate-200 cursor-pointer text-sm">
-          <input type="checkbox" class="cot-item-check w-4 h-4 accent-indigo-600" value="${op.replace(/"/g, "&quot;")}" checked>
-          <span class="font-medium text-slate-800">${op}</span>
+          <input type="checkbox" class="cot-item-check w-4 h-4 accent-indigo-600" data-label="${obs.etiqueta.replace(/"/g, "&quot;")}" checked>
+          <span class="font-medium text-slate-800">${obs.etiqueta}</span>
         </label>
       `).join("")
-    : `<p class="text-xs text-slate-500">Se exportará el resumen de cotidiano vigente del periodo seleccionado.</p>`;
+    : `<p class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg p-3">No se detectaron fechas o indicadores separados; se generará el PDF de cotidiano para <strong>todos los ${estudiantes.length} estudiantes</strong> de la sección.</p>`;
 
   modal.innerHTML = `
     <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-lg w-full p-5 space-y-4">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
         <div>
-          <h3 class="text-base font-bold text-slate-900">Seleccionar Observaciones de Cotidiano</h3>
-          <p class="text-xs text-slate-500">Desmarca las fechas o indicadores ya entregados (por ejemplo, febrero) y deja solo los que vas a entregar ahora.</p>
+          <h3 class="text-base font-bold text-slate-900">Observaciones de Cotidiano para Cuadernos</h3>
+          <p class="text-xs text-slate-500">Se incluirá la totalidad de la sección (<strong>${estudiantes.length} estudiantes</strong>). Desmarca las fechas/indicadores ya entregados (ej. febrero).</p>
         </div>
         <button onclick="document.getElementById('cotidianoPdfSelectorModal').remove()" class="text-slate-400 hover:text-slate-700 font-bold text-lg px-2">&times;</button>
       </div>
 
-      ${opciones.length > 0 ? `
+      ${observaciones.length > 0 ? `
         <div class="flex items-center justify-between text-xs">
-          <span class="text-slate-600 font-semibold">Observaciones / Indicadores (${opciones.length}):</span>
+          <span class="text-slate-600 font-semibold">Fechas / Indicadores (${observaciones.length}):</span>
           <div class="flex gap-3">
             <button type="button" onclick="document.querySelectorAll('.cot-item-check').forEach(c => c.checked = true)" class="text-indigo-600 font-semibold hover:underline">Marcar todos</button>
             <button type="button" onclick="document.querySelectorAll('.cot-item-check').forEach(c => c.checked = false)" class="text-slate-500 font-semibold hover:underline">Desmarcar todos</button>
@@ -2610,13 +2665,102 @@
           Cancelar
         </button>
         <button type="button" onclick="generarCotidianoCuadernosPDF('${grade}', '${period}')" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700">
-          Generar PDF para Cuadernos
+          Generar PDF (Toda la Sección)
         </button>
       </div>
     </div>
   `;
 }
 
+function generarCotidianoCuadernosPDF(grade, period) {
+  const inst = typeof getActiveInstitution === "function" ? getActiveInstitution() : null;
+  if (!inst) return;
+
+  const sec = typeof getActiveSection === "function" ? getActiveSection() : null;
+  const periodoTexto = period === "P2" ? "II Periodo" : "I Periodo";
+
+  const { estudiantes, observaciones } = obtenerDatosSeccionCotidiano(inst, sec, grade, period);
+
+  const checks = Array.from(document.querySelectorAll(".cot-item-check"));
+  const seleccionados = checks.filter(c => c.checked).map(c => c.getAttribute("data-label") || "");
+
+  const modalEl = document.getElementById("cotidianoPdfSelectorModal");
+  if (modalEl) modalEl.remove();
+
+  if (estudiantes.length === 0) {
+    alert("No hay estudiantes registrados en esta sección.");
+    return;
+  }
+
+  const fechaHoy = new Date().toLocaleDateString("es-CR", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  });
+
+  const observacionesTexto = seleccionados.length > 0
+    ? seleccionados.join(" • ")
+    : (observaciones.length === 0 ? `Evaluación de Cotidiano (${periodoTexto})` : "Ninguna observación seleccionada");
+
+  const fichasHTML = estudiantes.map((st, idx) => {
+    const nombreEst = st.name || st.nombre || `Estudiante ${idx + 1}`;
+    const calc = typeof calculateStudentScores === "function"
+      ? calculateStudentScores(inst, st, period)
+      : (typeof calcularNotasEstudiante === "function" ? calcularNotasEstudiante(inst, st, period) : {});
+
+    const cotidianoPts = Number(calc.dailywork ?? calc.cotidiano ?? 0).toFixed(2);
+
+    return `
+      <div class="ficha-cuaderno">
+        <div class="ficha-cabecera">
+          <div>
+            <strong>${inst.school || inst.nombre || "Centro Educativo"}</strong> — ${inst.teacher || inst.docente || ""} (${inst.subject || inst.asignatura || ""})
+          </div>
+          <div><strong>Fecha:</strong> ${fechaHoy}</div>
+        </div>
+        <div class="ficha-alumno">
+          <span><strong>${idx + 1}. Estudiante:</strong> ${nombreEst}</span>
+          <span><strong>Sección:</strong> ${sec ? sec.name : grade + ".º"} &nbsp;|&nbsp; <strong>Periodo:</strong> ${periodoTexto}</span>
+        </div>
+        <div class="ficha-detalle">
+          <div><strong>Observaciones / Indicadores:</strong> ${observacionesTexto}</div>
+          <div class="puntaje-box"><strong>Cotidiano (60%):</strong> ${cotidianoPts}</div>
+        </div>
+        <div class="linea-corte">✂ - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -</div>
+      </div>
+    `;
+  }).join("");
+
+  const ventana = window.open("", "_blank");
+  ventana.document.write(`
+    <!DOCTYPE html>
+    <html lang="es">
+    <head>
+      <meta charset="UTF-8">
+      <title>Cotidiano Sección Completa - ${sec ? sec.name : grade + ".º"}</title>
+      <style>
+        body { font-family: Arial, sans-serif; color: #0f172a; margin: 18px; }
+        .ficha-cuaderno { border: 1px dashed #64748b; border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; background: #fff; page-break-inside: avoid; }
+        .ficha-cabecera { display: flex; justify-content: space-between; font-size: 11px; color: #475569; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; margin-bottom: 6px; }
+        .ficha-alumno { display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 6px; }
+        .ficha-detalle { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 11.5px; background: #f8fafc; padding: 8px 10px; border-radius: 6px; }
+        .puntaje-box { white-space: nowrap; background: #eef2ff; border: 1px solid #c7d2fe; padding: 4px 8px; border-radius: 6px; font-size: 12px; }
+        .linea-corte { font-size: 10px; color: #94a3b8; text-align: center; margin-top: 8px; overflow: hidden; white-space: nowrap; }
+        @media print { .no-print { display: none; } body { margin: 8px; } }
+      </style>
+    </head>
+    <body>
+      <div class="no-print" style="margin-bottom: 12px; text-align: right;">
+        <button onclick="window.print()" style="background:#4f46e5; color:#fff; border:none; padding:8px 16px; border-radius:6px; cursor:pointer; font-weight:bold;">
+          Guardar como PDF / Imprimir
+        </button>
+      </div>
+      ${fichasHTML}
+    </body>
+    </html>
+  `);
+  ventana.document.close();
+}
 function generarCotidianoCuadernosPDF(grade, period) {
   const inst = typeof getActiveInstitution === "function" ? getActiveInstitution() : null;
   if (!inst) return;
