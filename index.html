@@ -2249,7 +2249,7 @@
                                 </button>
                                 <button onclick="deleteLogbookEntry('${entry.id}')" title="Eliminar entrada" class="text-xs font-semibold text-rose-600 hover:bg-rose-50 px-2 py-1 rounded-lg transition">
                                     Eliminar
-                                </button>
+                                </button> <button onclick="exportarBitacoraIndividual('${entry.id}')" title="Exportar entrada" class="text-xs font-semibold text-blue-600 hover:underline">Exportar</button>
                             </div>
                         </div>
                         <h4 class="text-sm font-bold text-slate-900">${escapeHTML(entry.title)}</h4>
@@ -2350,6 +2350,82 @@
                 showToast('Anotación eliminada', 'info');
             });
         }
+          
+          function exportarBitacoraIndividual(entryId) {
+          const inst = typeof getActiveInstitution === "function" ? getActiveInstitution() : null;
+          if (!inst || !Array.isArray(inst.logbook)) return;
+
+          const entry = inst.logbook.find(e => String(e.id) === String(entryId));
+          if (!entry) {
+          alert("No se encontró la entrada de bitácora.");
+          return;
+          }
+
+          const fechaExportacion = new Date().toLocaleDateString("es-CR", {
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit"
+           });
+
+          const ventana = window.open("", "_blank");
+          ventana.document.write(`
+          <!DOCTYPE html>
+          <html lang="es">
+          <head>
+          <meta charset="UTF-8">
+          <title>Bitácora - ${entry.title || entry.date || "Registro"}</title>
+          <style>
+          body { font-family: Arial, sans-serif; color: #1e293b; margin: 32px; max-width: 780px; }
+          .encabezado { border-bottom: 2px solid #1e3a8a; padding-bottom: 12px; margin-bottom: 20px; }
+          .encabezado h1 { margin: 0 0 6px 0; font-size: 20px; color: #1e3a8a; }
+          .datos-inst { font-size: 13px; color: #334155; line-height: 1.55; }
+          .bloque-bitacora { border: 1px solid #cbd5e1; border-radius: 8px; padding: 18px; background: #f8fafc; }
+          .grid-datos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; font-size: 13px; margin-bottom: 14px; }
+          .campo { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px 10px; }
+          .campo strong { display: block; font-size: 11px; text-transform: uppercase; color: #64748b; margin-bottom: 2px; }
+          .titulo-entrada { font-size: 16px; font-weight: bold; color: #0f172a; margin: 12px 0 8px 0; }
+          .descripcion-entrada { font-size: 13.5px; line-height: 1.6; white-space: pre-wrap; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 14px; min-height: 90px; }
+          .pie-firma { margin-top: 56px; display: flex; justify-content: flex-start; }
+          .caja-firma { width: 280px; border-top: 1px solid #1e293b; padding-top: 8px; font-size: 13px; line-height: 1.45; }
+           @media print { .no-print { display: none; } body { margin: 16px; } }
+           </style>
+           </head>
+           <body>
+           <div class="no-print" style="margin-bottom: 16px; text-align: right;">
+          <button onclick="window.print()" style="background:#1e3a8a; color:#fff; border:none; padding:8px 16px; border-radius:6px; cursor:pointer; font-weight:bold;">
+          Guardar como PDF / Imprimir
+         </button>
+         </div>
+
+         <div class="encabezado">
+        <h1>${inst.school || "Centro Educativo"}</h1>
+        <div class="datos-inst">
+          <strong>Docente:</strong> ${inst.teacher || ""}${inst.subject ? ` &nbsp;|&nbsp; <strong>Asignatura:</strong> ${inst.subject}` : ""}<br>
+          <strong>Fecha de exportación:</strong> ${fechaExportacion}
+        </div>
+      </div>
+
+          <div class="bloque-bitacora">
+            <div class="grid-datos">
+               <div class="campo"><strong>Fecha</strong>${entry.date || ""}</div>
+               <div class="campo"><strong>Sección / Grupo</strong>${entry.scopeLabel || ""}</div>
+               <div class="campo"><strong>Categoría</strong>${entry.category || ""}</div>
+           </div>
+              <div class="titulo-entrada">${entry.title || ""}</div>
+              <div class="descripcion-entrada">${entry.notes || ""}</div>
+            </div>     
+
+             <div class="pie-firma">
+              <div class="caja-firma">
+                 <strong>${inst.teacher || ""}</strong><br>
+                 <span>Firma del docente</span>
+                </div>
+               </div>
+             </body>
+             </html>
+            `);
+            ventana.document.close();
+         }
 
         function exportLogbookToCSV() {
             const inst = getActiveInstitution();
