@@ -2426,7 +2426,110 @@
             `);
             ventana.document.close();
          }
+        function exportarBitacoraPDF() {
+        const inst = typeof getActiveInstitution === "function" ? getActiveInstitution() : null;
+        if (!inst) return;
 
+        const lista = Array.isArray(inst.logbook) ? inst.logbook : [];
+        if (lista.length === 0) {
+       alert("No hay entradas en la bitácora para exportar.");
+        return;
+       }
+
+         const filterCat = document.getElementById("logbookFilterCategory")?.value || "ALL";
+         const filterScope = document.getElementById("logbookFilterScope")?.value || "ALL";
+         const filterDate = document.getElementById("logbookFilterDate")?.value || "";
+         const activeSec = typeof getActiveSection === "function" ? getActiveSection() : null;
+
+        const entradasActivas = lista.filter(entry => {
+        if (filterCat !== "ALL" && entry.category !== filterCat) return false;
+
+        if (filterScope === "CURRENT_SECTION") {
+        if (!activeSec || entry.scopeId !== activeSec.id) return false;
+      } else if (filterScope === "GENERAL") {
+        if (entry.scopeId !== "GENERAL") return false;
+       }
+
+        if (filterDate && entry.date !== filterDate) return false;
+
+        return true;
+       });
+
+  if (entradasActivas.length === 0) {
+    alert("No hay entradas de bitácora que coincidan con los filtros activos.");
+    return;
+  }
+
+  const fechaExportacion = new Date().toLocaleDateString("es-CR", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  });
+
+  const tarjetasHTML = entradasActivas.map(entry => `
+    <div class="bloque-bitacora">
+      <div class="grid-datos">
+        <div class="campo"><strong>Fecha</strong>${entry.date || ""}</div>
+        <div class="campo"><strong>Sección / Grupo</strong>${entry.scopeLabel || ""}</div>
+        <div class="campo"><strong>Categoría</strong>${entry.category || ""}</div>
+      </div>
+      <div class="titulo-entrada">${entry.title || ""}</div>
+      <div class="descripcion-entrada">${entry.notes || ""}</div>
+    </div>
+  `).join("");
+
+  const ventana = window.open("", "_blank");
+  ventana.document.write(`
+    <!DOCTYPE html>
+    <html lang="es">
+    <head>
+      <meta charset="UTF-8">
+      <title>Bitácora Activa - ${inst.school || "Centro Educativo"}</title>
+      <style>
+        body { font-family: Arial, sans-serif; color: #1e293b; margin: 28px; max-width: 820px; }
+        .encabezado { border-bottom: 2px solid #1e3a8a; padding-bottom: 12px; margin-bottom: 18px; }
+        .encabezado h1 { margin: 0 0 6px 0; font-size: 20px; color: #1e3a8a; }
+        .datos-inst { font-size: 13px; color: #334155; line-height: 1.55; }
+        .bloque-bitacora { border: 1px solid #cbd5e1; border-radius: 8px; padding: 14px 16px; background: #f8fafc; margin-bottom: 14px; page-break-inside: avoid; }
+        .grid-datos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; font-size: 12.5px; margin-bottom: 10px; }
+        .campo { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 6px 10px; }
+        .campo strong { display: block; font-size: 10.5px; text-transform: uppercase; color: #64748b; margin-bottom: 2px; }
+        .titulo-entrada { font-size: 15px; font-weight: bold; color: #0f172a; margin: 8px 0 6px 0; }
+        .descripcion-entrada { font-size: 13px; line-height: 1.55; white-space: pre-wrap; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px 12px; }
+        .pie-firma { margin-top: 44px; display: flex; justify-content: flex-start; page-break-inside: avoid; }
+        .caja-firma { width: 280px; border-top: 1px solid #1e3a8b; padding-top: 8px; font-size: 13px; line-height: 1.45; }
+        @media print { .no-print { display: none; } body { margin: 14px; } }
+      </style>
+    </head>
+    <body>
+      <div class="no-print" style="margin-bottom: 16px; text-align: right;">
+        <button onclick="window.print()" style="background:#1e3a8a; color:#fff; border:none; padding:8px 16px; border-radius:6px; cursor:pointer; font-weight:bold;">
+          Guardar como PDF / Imprimir
+        </button>
+      </div>
+
+      <div class="encabezado">
+        <h1>${inst.school || "Centro Educativo"}</h1>
+        <div class="datos-inst">
+          <strong>Docente:</strong> ${inst.teacher || ""}${inst.subject ? ` &nbsp;|&nbsp; <strong>Asignatura:</strong> ${inst.subject}` : ""}<br>
+          <strong>Fecha de exportación:</strong> ${fechaExportacion} &nbsp;|&nbsp; <strong>Entradas exportadas:</strong> ${entradasActivas.length}
+        </div>
+      </div>
+
+      ${tarjetasHTML}
+
+      <div class="pie-firma">
+        <div class="caja-firma">
+          <strong>${inst.teacher || ""}</strong><br>
+          <span>Firma del docente</span>
+        </div>
+      </div>
+    </body>
+    </html>
+  `);
+  ventana.document.close();
+}
+        
         function exportLogbookToCSV() {
             const inst = getActiveInstitution();
             if (!inst || !inst.logbook || inst.logbook.length === 0) {
