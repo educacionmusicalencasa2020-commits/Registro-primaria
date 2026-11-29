@@ -2897,6 +2897,162 @@ function guardarEdicionIndicadorCotidiano(obsId, period) {
   const modalEl = document.getElementById("editarIndicadorCotidianoModal");
   if (modalEl) modalEl.remove();
 }
+
+        function exportarReporteCalificacionesPDF() {
+  const inst = typeof getActiveInstitution === "function" ? getActiveInstitution() : null;
+  if (!inst) return;
+
+  const sec = typeof getActiveSection === "function" ? getActiveSection() : null;
+  const grade = typeof getActiveGrade === "function" ? getActiveGrade() : "1";
+  const period = typeof getActivePeriod === "function" ? getActivePeriod() : "P1";
+  const periodoTexto = period === "P2" ? "II Periodo" : "I Periodo";
+
+  // 1. Obtener la totalidad de estudiantes de la sección activa
+  let estudiantes = [];
+  const posiblesListas = [
+    sec?.students,
+    sec?.estudiantes,
+    Array.isArray(inst.students) ? inst.students.filter(s => !sec || !s.sectionId || s.sectionId === sec.id) : null,
+    Array.isArray(inst.estudiantes) ? inst.estudiantes.filter(s => !sec || !s.sectionId || s.sectionId === sec.id) : null
+  ];
+
+  for (const lista of posiblesListas) {
+    if (Array.isArray(lista) && lista.length > 0) {
+      estudiantes = lista;
+      break;
+    }
+  }
+
+  if (estudiantes.length === 0 && Array.isArray(inst.sections)) {
+    const secMatch = inst.sections.find(s => sec && s.id === sec.id);
+    if (secMatch && Array.isArray(secMatch.students)) {
+      estudiantes = secMatch.students;
+    }
+  }
+
+  estudiantes = [...estudiantes].sort((a, b) =>
+    (a.name || a.nombre || "").localeCompare(b.name || b.nombre || "", "es")
+  );
+
+  if (estudiantes.length === 0) {
+    alert("No hay estudiantes en esta sección para generar el reporte de calificaciones.");
+    return;
+  }
+
+  // 2. Armar filas con los rubros y la nota final de cada estudiante
+  const filasHTML = estudiantes.map((st, idx) => {
+    const nombre = st.name || st.nombre || `Estudiante ${idx + 1}`;
+    const calc = typeof calculateStudentScores === "function"
+      ? calculateStudentScores(inst, st, period)
+      : (typeof calcularNotasEstudiante === "function" ? calcularNotasEstudiante(inst, st, period) : {});
+
+    const asistencia = Number(calc.attendance ?? calc.asistencia ?? 0);
+    const cotidiano = Number(calc.dailywork ?? calc.cotidiano ?? 0);
+    const tareas = Number(calc.tasks ?? calc.tareas ?? 0);
+    const proyecto = Number(calc.project ?? calc.proyecto ?? calc.exam ?? calc.prueba ?? 0);
+
+    const totalCalculado = calc.total ?? calc.final ?? calc.notaFinal;
+    const notaFinal = totalCalculado !== undefined && totalCalculado !== null && !Number.isNaN(Number(totalCalculado))
+      ? Number(totalCalculado)
+      : (asistencia + cotidiano + tareas + proyecto);
+
+    return `
+      <tr>
+        <td style="text-align:center;">${idx + 1}</td>
+        <td><strong>${nombre}</strong></td>
+        <td style="text-align:right;">${asistencia.toFixed(2)}</td>
+        <td style="text-align:right;">${cotidiano.toFixed(2)}</td>
+        <td style="text-align:right;">${tareas.toFixed(2)}</td>
+        <td style="text-align:right;">${proyecto.toFixed(2)}</td>
+        <td style="text-align:right;"><strong>${notaFinal.toFixed(2)}</strong></td>
+      </tr>
+    `;
+  }).join("");
+
+  const fechaHoy = new Date().toLocaleDateString("es-CR", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  });
+
+  const centro = inst.school || inst.nombre || "Centro Educativo";
+  const docente = inst.teacher || inst.docente || "";
+  const asignatura = inst.subject || inst.asignatura || "";
+  const seccionNombre = sec ? sec.name : `${grade}.º`;
+
+  // 3. Abrir vista imprimible / guardar como PDF
+  const ventana = window.open("", "_blank");
+  ventana.document.write(`
+    <!DOCTYPE html>
+    <html lang="es">
+    <head>
+      <meta charset="UTF-8">
+      <title>Reporte de Calificaciones - ${seccionNombre}</title>
+      <style>
+        body { font-family: Arial, sans-serif; color: #0f172a; margin: 20px; }
+        .encabezado { border-bottom: 2px solid #1e293b; padding-bottom: 10px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+        .encabezado h1 { margin: 0 0 4px 0; font-size: 17px; }
+        .meta { font-size: 12px; color: #475569; line-height: 1.45; }
+        .fecha-box { font-size: 12px; text-align: right; color: #334155; }
+        table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+        th, td { border: 1px solid #cbd5e1; padding: 7px 8px; }
+        th { background: #f1f5f9; color: #0f172a; font-weight: bold; text-align: center; }
+        tr:nth-child(even) td { background: #f8fafc; }
+        .firma { margin-top: 42px; display: flex; justify-content: center; }
+        .firma-linea { width: 280px; border-top: 1px solid #334155; text-align: center; padding-top: 6px; font-size: 12px; color: #334155; }
+        @media print { .no-print { display: none; } body { margin: 10px; } }
+      </style>
+    </head>
+    <body>
+      <div class="no-print" style="margin-bottom: 14px; text-align: right;">
+        <button onclick="window.print()" style="background:#e11d48; color:#fff; border:none; padding:8px 16px; border-radius:6px; cursor:pointer; font-weight:bold;">
+          Guardar como PDF / Imprimir
+        </button>
+      </div>
+
+      <div class="encabezado">
+        <div>
+          <h1>Reporte de Calificaciones — ${centro}</h1>
+          <div class="meta">
+            <strong>Docente:</strong> ${docente} &nbsp;|&nbsp;
+            <strong>Asignatura:</strong> ${asignatura}<br>
+            <strong>Sección:</strong> ${seccionNombre} &nbsp;|&nbsp;
+            <strong>Periodo:</strong> ${periodoTexto} &nbsp;|&nbsp;
+            <strong>Matrícula:</strong> ${estudiantes.length} estudiantes
+          </div>
+        </div>
+        <div class="fecha-box">
+          <strong>Fecha de emisión:</strong><br>${fechaHoy}
+        </div>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th style="width:42px;">#</th>
+            <th style="text-align:left;">Estudiante</th>
+            <th style="width:90px;">Asistencia<br>(5%)</th>
+            <th style="width:90px;">Cotidiano<br>(60%)</th>
+            <th style="width:90px;">Tareas<br>(10%)</th>
+            <th style="width:95px;">Proyecto<br>(25%)</th>
+            <th style="width:90px;">Nota Final<br>(100%)</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${filasHTML}
+        </tbody>
+      </table>
+
+      <div class="firma">
+        <div class="firma-linea">
+          ${docente || "Firma del Docente"}
+        </div>
+      </div>
+    </body>
+    </html>
+  `);
+  ventana.document.close();
+}
         
         function exportLogbookToCSV() {
             const inst = getActiveInstitution();
