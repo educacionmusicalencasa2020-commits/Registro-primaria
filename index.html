@@ -467,6 +467,9 @@
                             <button onclick="markAllPresent()" class="bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-xs font-semibold px-3.5 py-2.5 rounded-xl shadow-xs transition">
                                 ✓ Todos Presentes
                             </button>
+                            <button type="button" onclick="clearGroupAttendance()" class="px-3.5 py-2 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-bold transition">
+                        Borrar grupo
+                    </button>
                         </div>
                     </div>
 
@@ -2061,6 +2064,41 @@ function saveEditedStudent(studentId) {
             renderAttendanceTab();
         }
 
+        function clearGroupAttendance() {
+            const inst = getActiveInstitution();
+            const sec = getActiveSection();
+            const record = getActiveRecord();
+            if (!inst || !sec || !record || !record.attendance) return;
+
+            const currentDate = inst.ui.activeAttendanceDate || getTodayISO();
+            const dayMap = record.attendance[currentDate];
+
+            if (!dayMap || Object.keys(dayMap).length === 0) {
+                alert('No hay asistencias registradas para este grupo en la fecha seleccionada.');
+                return;
+            }
+
+            const secLabel = sec.name || sec.label || 'este grupo';
+            const dateLabel = typeof formatDateShort === 'function' ? formatDateShort(currentDate) : currentDate;
+            const confirmed = confirm(`¿Seguro que deseas borrar toda la asistencia de "${secLabel}" del día ${dateLabel}?`);
+            if (!confirmed) return;
+
+            const studentIdsInSection = new Set((sec.students || []).map(st => st.id));
+            for (const stId of Object.keys(dayMap)) {
+                if (studentIdsInSection.has(stId)) {
+                    delete dayMap[stId];
+                }
+            }
+
+            if (Object.keys(dayMap).length === 0) {
+                delete record.attendance[currentDate];
+            }
+
+            if (typeof saveState === 'function') saveState();
+            if (typeof renderAttendanceTab === 'function') renderAttendanceTab();
+            if (typeof renderAll === 'function') renderAll();
+        }
+        
         function setStudentAttendance(studentId, status) {
     const inst = getActiveInstitution();
     const record = getActiveRecord();
