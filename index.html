@@ -1976,28 +1976,35 @@ function saveEditedStudent(studentId) {
         // RENDER PESTAÑA 2: ASISTENCIA DIARIA (5%)
         // =====================================================================
 
-        function renderAttendanceTab() {
+       function renderAttendanceTab() {
             const inst = getActiveInstitution();
             const sec = getActiveSection();
             const record = getActiveRecord();
             const currentDate = inst.ui.activeAttendanceDate || getTodayISO();
-            document.getElementById('attendanceDateInput').value = currentDate;
+            const dateInput = document.getElementById('attendanceDateInput');
+            if (dateInput) dateInput.value = currentDate;
 
             const dates = Object.keys(record.attendance || {}).sort().reverse();
-            document.getElementById('attendanceDaysCount').textContent = dates.length;
+            const daysCountEl = document.getElementById('attendanceDaysCount');
+            if (daysCountEl) daysCountEl.textContent = dates.length;
+
             const chipsContainer = document.getElementById('attendanceDatesChips');
-            if (dates.length === 0) {
-                chipsContainer.innerHTML = `<span class="text-xs text-slate-400 italic">Aún no hay días guardados en este periodo</span>`;
-            } else {
-                chipsContainer.innerHTML = dates.map(d => {
-                    const active = d === currentDate;
-                    return `<button onclick="handleAttendanceDateChange('${d}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold border transition shrink-0 ${active ? 'bg-brand-600 text-white border-brand-600' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">${formatDateShort(d)}</button>`;
-                }).join('');
+            if (chipsContainer) {
+                if (dates.length === 0) {
+                    chipsContainer.innerHTML = `<span class="text-xs text-slate-400 italic">Aún no hay días guardados en este periodo</span>`;
+                } else {
+                    chipsContainer.innerHTML = dates.map(d => {
+                        const active = d === currentDate;
+                        return `<button type="button" onclick="handleAttendanceDateChange('${d}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold border transition shrink-0 ${active ? 'bg-brand-600 text-white border-brand-600' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">${formatDateShort(d)}</button>`;
+                    }).join('');
+                }
             }
 
             const container = document.getElementById('attendanceListContainer');
-            if (!sec || sec.students.length === 0) {
-                container.innerHTML = `<div class="p-8 text-center text-sm text-slate-500">Agrega estudiantes en la pestaña <strong>1. Estudiantes y Config</strong> para pasar lista.</div>`;
+            if (!container) return;
+
+            if (!sec || !Array.isArray(sec.students) || sec.students.length === 0) {
+                container.innerHTML = `<div class="p-8 text-center text-sm text-slate-500">Agrega estudiantes en la pestaña <strong>1. Datos</strong> para pasar lista.</div>`;
                 return;
             }
 
@@ -2006,43 +2013,46 @@ function saveEditedStudent(studentId) {
             container.innerHTML = sec.students.map((st, idx) => {
                 const status = dayMap[st.id] || '';
                 const grades = calculateStudentGrades(st.id);
+                const isInactive = !!st.inactive;
 
                 return `
-                   <div class="p-3 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition ${st.inactive ? 'opacity-50 bg-slate-100' : 'bg-white hover:bg-slate-50'}">
-                        <div class="flex items-center justify-between sm:justify-start gap-2.5 min-w-0">
+                    <div class="p-3 sm:px-4 flex flex-col md:flex-row md:items-center justify-between gap-3 transition ${isInactive ? 'opacity-60 bg-slate-100' : 'bg-white hover:bg-slate-50'}">
+                        <div class="flex items-center justify-between md:justify-start gap-3 flex-1 min-w-0">
                             <div class="flex items-center gap-2.5 min-w-0">
-                                <span class="w-6 h-6 rounded-lg bg-slate-100 text-slate-600 text-xs font-bold flex items-center justify-center shrink-0">${idx + 1}</span>
-                               <span class="text-sm font-semibold truncate ${st.inactive ? 'line-through text-slate-400' : 'text-slate-800'}">${escapeHTML(st.name)}</span>
-${st.inactive ? '<span class="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-amber-100 text-amber-800 shrink-0">Trasladado</span>' : ''}
+                                <span class="w-6 h-6 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold flex items-center justify-center shrink-0">${idx + 1}</span>
+                                <span class="text-sm font-semibold truncate ${isInactive ? 'line-through text-slate-400' : 'text-slate-800'}">${escapeHTML(st.name || 'Sin nombre')}</span>
+                                ${isInactive ? '<span class="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-amber-100 text-amber-800 shrink-0">Trasladado</span>' : ''}
                             </div>
-                            <span class="text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md shrink-0">${grades.attendancePct.toFixed(2)}% / 5%</span>
+                            <span class="text-xs font-bold text-blue-700 bg-blue-50 border border-blue-100 px-2.5 py-1 rounded-lg shrink-0">${grades.attendancePct.toFixed(2)}% / 5%</span>
                         </div>
 
-                       <div class="grid grid-cols-5 gap-1.5 sm:w-auto shrink-0">
-                         ${renderAttBtn(st.id, 'P', 'Presente', status === 'P', 'emerald', !!st.inactive)}   
-                         ${renderAttBtn(st.id, 'T', 'Tardía', status === 'T', 'amber', !!st.inactive)}
-                         ${renderAttBtn(st.id, 'AJ', 'Justif.', status === 'AJ', 'sky', !!st.inactive)}
-                         ${renderAttBtn(st.id, 'AI', 'Injust.', status === 'AI', 'rose', !!st.inactive)}
-                         <button type="button" ${st.inactive || !status ? 'disabled' : ''} onclick="setStudentAttendance('${st.id}', '')" title="Borrar observación de este día" class="px-2 py-1.5 rounded-lg border text-xs font-bold transition ${st.inactive || !status ? 'bg-slate-100 text-slate-300 border-slate-200 cursor-not-allowed' : 'bg-white text-slate-600 border-slate-300 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-300'}">✕</button>
+                        <div class="grid grid-cols-5 gap-1.5 w-full md:w-auto shrink-0">
+                            ${renderAttBtn(st.id, 'P', 'Presente', status === 'P', 'emerald', isInactive)}
+                            ${renderAttBtn(st.id, 'T', 'Tardía', status === 'T', 'amber', isInactive)}
+                            ${renderAttBtn(st.id, 'AJ', 'Justif.', status === 'AJ', 'sky', isInactive)}
+                            ${renderAttBtn(st.id, 'AI', 'Injust.', status === 'AI', 'rose', isInactive)}
+                            <button type="button" ${isInactive || !status ? 'disabled' : ''} onclick="setStudentAttendance('${st.id}', '')" title="Borrar registro de este día" class="px-2 py-2 rounded-xl border text-xs font-bold transition ${isInactive || !status ? 'bg-slate-100 text-slate-300 border-slate-200 cursor-not-allowed' : 'bg-white text-slate-600 border-slate-300 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-300'}">✕</button>
+                        </div>
                     </div>
                 `;
-          }).join('');
+            }).join('');
+        }
 
-function renderAttBtn(studentId, code, label, isSelected, color, isDisabled = false) {
-    const styles = {
-        emerald: isSelected ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-white text-slate-600 border-slate-200 hover:bg-emerald-50',
-        amber: isSelected ? 'bg-amber-500 text-white border-amber-500 shadow-xs' : 'bg-white text-slate-600 border-slate-200 hover:bg-amber-50',
-        sky: isSelected ? 'bg-sky-600 text-white border-sky-600 shadow-xs' : 'bg-white text-slate-600 border-slate-200 hover:bg-sky-50',
-        rose: isSelected ? 'bg-rose-600 text-white border-rose-600 shadow-xs' : 'bg-white text-slate-600 border-slate-200 hover:bg-rose-50'
-    };
-    return `
-              <button type="button" ${isDisabled ? 'disabled onclick="return false;"' : `onclick="setStudentAttendance('${studentId}', '${code}')"`} class="px-2.5 py-2 rounded-xl border text-xs font-bold transition ${styles[color] || ''} ${isDisabled ? 'opacity-40 cursor-not-allowed' : ''}">
+        function renderAttBtn(studentId, code, label, isSelected, color, isDisabled = false) {
+            const styles = {
+                emerald: isSelected ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-white text-slate-700 border-slate-200 hover:bg-emerald-50',
+                amber: isSelected ? 'bg-amber-500 text-white border-amber-500 shadow-xs' : 'bg-white text-slate-700 border-slate-200 hover:bg-amber-50',
+                sky: isSelected ? 'bg-sky-600 text-white border-sky-600 shadow-xs' : 'bg-white text-slate-700 border-slate-200 hover:bg-sky-50',
+                rose: isSelected ? 'bg-rose-600 text-white border-rose-600 shadow-xs' : 'bg-white text-slate-700 border-slate-200 hover:bg-rose-50'
+            };
+            return `
+                <button type="button" ${isDisabled ? 'disabled onclick="return false;"' : `onclick="setStudentAttendance('${studentId}', '${code}')"`} class="px-2.5 py-2 rounded-xl border text-xs font-bold transition flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 ${styles[color] || ''} ${isDisabled ? 'opacity-40 cursor-not-allowed' : ''}">
                     <span>${code}</span>
                     <span class="text-[10px] font-normal opacity-90">${label}</span>
                 </button>
-            `; 
+            `;
         }
-}
+
         function handleAttendanceDateChange(dateStr) {
             const inst = getActiveInstitution();
             if (!dateStr || !inst) return;
