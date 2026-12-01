@@ -1778,7 +1778,54 @@ function saveEditedStudent(studentId) {
   renderConfigTab();
   showToast('Estudiante agregado', 'success');
 }
+         function exportarListaEstudiantesXLSX() {
+  if (typeof XLSX === 'undefined') {
+    showToast('La librería de Excel aún está cargando, intenta de nuevo', 'error');
+    return;
+  }
 
+  const inst = typeof getActiveInstitution === 'function' ? getActiveInstitution() : null;
+  const sec = typeof getActiveSection === 'function' ? getActiveSection() : null;
+  const grade = typeof getActiveGrade === 'function' ? getActiveGrade() : '1';
+
+  if (!sec || !Array.isArray(sec.students) || sec.students.length === 0) {
+    showToast('No hay estudiantes en esta sección para exportar', 'error');
+    return;
+  }
+
+  const estudiantesOrdenados = [...sec.students].sort((a, b) =>
+    (a.name || '').localeCompare(b.name || '', 'es')
+  );
+
+  const filas = estudiantesOrdenados.map((st, idx) => {
+    const nombreLimpio = (st.name || '').startsWith('Cédula: ') ? '' : (st.name || '');
+    return {
+      '#': idx + 1,
+      'Cédula': st.cedula || '',
+      'Nombre completo': nombreLimpio
+    };
+  });
+
+  const hoja = XLSX.utils.json_to_sheet(filas);
+  hoja['!cols'] = [
+    { wch: 6 },
+    { wch: 18 },
+    { wch: 42 }
+  ];
+
+  const libro = XLSX.utils.book_new();
+  const seccionNombre = (sec.name || `${grade}-1`).replace(/[\\/?*[\]:]/g, '-');
+  XLSX.utils.book_append_sheet(libro, hoja, `Seccion_${seccionNombre}`.slice(0, 31));
+
+  const centroLimpio = (inst?.school || 'Registro')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9_-]+/g, '_');
+
+  XLSX.writeFile(libro, `Lista_${centroLimpio}_${seccionNombre}.xlsx`);
+  showToast('Lista exportada en formato .xlsx', 'success');
+}
+        
         function removeStudent(studentId) {
             openCustomConfirm('Eliminar estudiante', '¿Seguro que deseas quitar a este estudiante de la sección?', () => {
                 const sec = getActiveSection();
