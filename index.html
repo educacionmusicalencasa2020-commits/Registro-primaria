@@ -2023,7 +2023,7 @@ ${st.inactive ? '<span class="px-1.5 py-0.5 text-[10px] font-semibold rounded bg
                          ${renderAttBtn(st.id, 'T', 'Tardía', status === 'T', 'amber', !!st.inactive)}
                          ${renderAttBtn(st.id, 'AJ', 'Justif.', status === 'AJ', 'sky', !!st.inactive)}
                          ${renderAttBtn(st.id, 'AI', 'Injust.', status === 'AI', 'rose', !!st.inactive)}
-                         <button type="button" ${st.inactive \vert{}\vert{} !status ? 'disabled' : ''} onclick="setStudentAttendance('${st.id}', '')" title="Borrar observación de este día" class="px-2 py-1.5 rounded-lg border text-xs font-bold transition ${st.inactive || !status ? 'bg-slate-100 text-slate-300 border-slate-200 cursor-not-allowed' : 'bg-white text-slate-600 border-slate-300 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-300'}">✕</button>
+                         <button type="button" ${st.inactive || !status ? 'disabled' : ''} onclick="setStudentAttendance('${st.id}', '')" title="Borrar observación de este día" class="px-2 py-1.5 rounded-lg border text-xs font-bold transition ${st.inactive || !status ? 'bg-slate-100 text-slate-300 border-slate-200 cursor-not-allowed' : 'bg-white text-slate-600 border-slate-300 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-300'}">✕</button>
                     </div>
                 `;
           }).join('');
