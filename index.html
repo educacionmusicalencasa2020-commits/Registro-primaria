@@ -66,38 +66,50 @@
         }
 
         /* Estilos exclusivos de impresión para la Boleta / Reporte Individual */
-        @media print {
-            body * {
-                visibility: hidden !important;
-            }
-            #studentReportPrintArea,
-            #studentReportPrintArea * {
-                visibility: visible !important;
-            }
-            #studentReportModal {
-                position: absolute !important;
-                inset: 0 !important;
-                background: #ffffff !important;
-                padding: 0 !important;
-                display: block !important;
-                overflow: visible !important;
-            }
-            #studentReportModalCard {
-                box-shadow: none !important;
-                border: none !important;
-                max-width: 100% !important;
-                width: 100% !important;
-                max-height: none !important;
-                overflow: visible !important;
-                padding: 0 !important;
-            }
-            .no-print {
-                display: none !important;
-            }
-            @page {
-                size: letter portrait;
-                margin: 1.2cm;
-            }
+       @media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    overflow: visible !important;
+  }
+
+  nav,
+  button,
+  .no-print {
+    display: none !important;
+  }
+
+  table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+  }
+
+  /* Si el modal de Boleta está visible, aislar solo el área de impresión de la boleta */
+  body.printing-report #studentReportModal ~ *,
+  body.printing-report header,
+  body.printing-report nav {
+    display: none !important;
+  }
+
+  #studentReportPrintArea,
+  #studentReportPrintArea * {
+    visibility: visible !important;
+  }
+
+  #studentReportModal {
+    position: absolute !important;
+    inset: 0 !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  #studentReportModalCard {
+    box-shadow: none !important;
+    border: none !important;
+    max-width: 100% !important;
+  }
+}
         }
     </style>
 </head>
