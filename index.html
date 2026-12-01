@@ -8,6 +8,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title>Registro de Calificaciones — Primaria (1.º a 6.º)</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -409,6 +410,9 @@
                                 </svg>
                                 Pegar desde Excel
                             </button>
+                            <button type="button" onclick="exportarListaEstudiantesXLSX()" class="inline-flex items-center gap-1.5 bg-sky-600 hover:bg-sky-700 active:bg-sky-800 text-white text-xs sm:text-sm font-bold px-3.5 py-2 rounded-xl shadow-xs transition">
+  <span>📊 Exportar Lista (.xlsx)</span>
+</button>
                         </div>
 
                         <!-- Formulario agregar un estudiante -->
