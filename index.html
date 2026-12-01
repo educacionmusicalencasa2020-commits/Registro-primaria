@@ -3550,13 +3550,12 @@ function guardarEdicionIndicadorCotidiano(obsId, period) {
         // EXPORTACIONES CSV Y RESPALDO COMPLETO JSON MULTI-INSTITUCIONAL
         // =====================================================================
 
-        function exportSectionToCSV() {
-  const inst = typeof getActiveInstitution === 'function' ? getActiveInstitution() : null;
+      function exportSectionToCSV() {
   const sec = typeof getActiveSection === 'function' ? getActiveSection() : null;
   const grade = typeof getActiveGrade === 'function' ? getActiveGrade() : '1';
   const period = typeof getActivePeriod === 'function' ? getActivePeriod() : 'P1';
 
-  if (!inst || !sec || !Array.isArray(sec.students) || sec.students.length === 0) {
+  if (!sec || !Array.isArray(sec.students) || sec.students.length === 0) {
     if (typeof showToast === 'function') {
       showToast('No hay estudiantes para exportar', 'error');
     }
@@ -3567,57 +3566,64 @@ function guardarEdicionIndicadorCotidiano(obsId, period) {
     (a.name || '').localeCompare(b.name || '', 'es')
   );
 
-  const escaparCSV = (val) => {
-    const str = val === null || val === undefined ? '' : String(val);
-    return `"${str.replace(/"/g, '""')}"`;
-  };
+  const filas = estudiantesOrdenados.map((st) => {
+    const notas = typeof calculateStudentGrades === 'function'
+      ? calculateStudentGrades(st.id)
+      : {};
 
-  const formatearNumero = (num) => {
-    const n = Number(num) || 0;
-    return Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100);
-  };
-
-  const encabezados = ['Id', 'Nombre', 'Trabajo cotidiano', 'Tareas', 'Prueba', 'Asistencia'];
-  const filas = [encabezados.map(escaparCSV).join(',')];
-
-  estudiantesOrdenados.forEach((st) => {
-    const calc = typeof calculateStudentScores === 'function'
-      ? calculateStudentScores(inst, st, period)
-      : (typeof calcularNotasEstudiante === 'function' ? calcularNotasEstudiante(inst, st, period) : {});
-
-    const cotidiano = Number(calc.dailywork ?? calc.cotidiano ?? 0);
-    const tareas = Number(calc.tasks ?? calc.tareas ?? 0);
-    const prueba = Number(calc.exam ?? calc.prueba ?? calc.project ?? calc.proyecto ?? 0);
-    const asistencia = Number(calc.attendance ?? calc.asistencia ?? 0);
+    const cotidiano = Number(notas.dailyWorkPct ?? 0);
+    const tareas = Number(notas.tasksPct ?? 0);
+    const prueba = Number(notas.examPct ?? 0);
+    const asistencia = Number(notas.attendancePct ?? 0);
 
     const idEstudiante = st.cedula || st.idNumber || st.identificacion || st.id || '';
     const nombreEstudiante = (st.name || '').startsWith('Cédula: ') ? '' : (st.name || '');
 
-    filas.push([
-      escaparCSV(idEstudiante),
-      escaparCSV(nombreEstudiante),
-      escaparCSV(formatearNumero(cotidiano)),
-      escaparCSV(formatearNumero(tareas)),
-      escaparCSV(formatearNumero(prueba)),
-      escaparCSV(formatearNumero(asistencia))
-    ].join(','));
+    return {
+      'Id': idEstudiante,
+      'Nombre': nombreEstudiante,
+      'Trabajo cotidiano': Number.isInteger(cotidiano) ? cotidiano : Number(cotidiano.toFixed(2)),
+      'Tareas': Number.isInteger(tareas) ? tareas : Number(tareas.toFixed(2)),
+      'Prueba': Number.isInteger(prueba) ? prueba : Number(prueba.toFixed(2)),
+      'Asistencia': Number.isInteger(asistencia) ? asistencia : Number(asistencia.toFixed(2))
+    };
   });
 
   const seccionLimpia = (sec.name || `${grade}-1`).replace(/[\\/?*[\]:\s]+/g, '_');
-  const csvContent = '\uFEFF' + filas.join('\r\n');
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
 
-  const enlace = document.createElement('a');
-  enlace.href = url;
-  enlace.download = `Calificaciones_${seccionLimpia}_${period}.csv`;
-  document.body.appendChild(enlace);
-  enlace.click();
-  document.body.removeChild(enlace);
-  URL.revokeObjectURL(url);
+  if (typeof XLSX !== 'undefined') {
+    const hoja = XLSX.utils.json_to_sheet(filas);
+    hoja['!cols'] = [
+      { wch: 16 },
+      { wch: 36 },
+      { wch: 18 },
+      { wch: 12 },
+      { wch: 12 },
+      { wch: 14 }
+    ];
+    const libro = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(libro, hoja, `Notas_${seccionLimpia}`.slice(0, 31));
+    XLSX.writeFile(libro, `Calificaciones_${seccionLimpia}_${period}.xlsx`);
+  } else {
+    const escaparCSV = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+    const encabezados = ['Id', 'Nombre', 'Trabajo cotidiano', 'Tareas', 'Prueba', 'Asistencia'];
+    const lineas = [encabezados.map(escaparCSV).join(';')];
+    filas.forEach((f) => {
+      lineas.push(encabezados.map((k) => escaparCSV(f[k])).join(';'));
+    });
+    const blob = new Blob(['\uFEFF' + lineas.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Calificaciones_${seccionLimpia}_${period}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
 
   if (typeof showToast === 'function') {
-    showToast('Calificaciones exportadas en formato .csv', 'success');
+    showToast('Calificaciones exportadas correctamente', 'success');
   }
 }
 
