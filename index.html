@@ -3324,8 +3324,8 @@ function guardarEdicionIndicadorCotidiano(obsId, period) {
             const tbody = document.getElementById('summaryTableBody');
             const statsBar = document.getElementById('groupStatsBar');
             const passing = inst.passingGrade || 65;
-
-            if (!sec || sec.students.length === 0) {
+const activeStudents = sec ? sec.students.filter(st => !st.inactive) : [];
+            if (!sec || activeStudents.length === 0) {
                 statsBar.innerHTML = '';
                 tbody.innerHTML = `<tr><td colspan="9" class="p-8 text-center text-sm text-slate-500">No hay estudiantes en esta sección para mostrar la sábana final.</td></tr>`;
                 return;
@@ -3335,7 +3335,7 @@ function guardarEdicionIndicadorCotidiano(obsId, period) {
             let approvedCount = 0;
             let riskCount = 0;
 
-            const rowsHTML = sec.students.map((st, idx) => {
+           const rowsHTML = activeStudents.map((st, idx) => {
                 const g = calculateStudentGrades(st.id);
                 sumFinal += g.finalGrade;
                 const isApproved = g.finalGrade >= passing;
@@ -3370,11 +3370,11 @@ function guardarEdicionIndicadorCotidiano(obsId, period) {
                 `;
             }).join('');
 
-            const avg = (sumFinal / sec.students.length).toFixed(2);
+            const avg = (sumFinal / activeStudents.length).toFixed(2);
             statsBar.innerHTML = `
                 <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
                     <p class="text-xs text-slate-500 font-semibold">Total Estudiantes</p>
-                    <p class="text-xl font-extrabold text-slate-800 mt-0.5">${sec.students.length}</p>
+                   <p class="text-xl font-extrabold text-slate-800 mt-0.5">${activeStudents.length}</p>
                 </div>
                 <div class="bg-brand-50 border border-brand-100 rounded-xl p-3">
                     <p class="text-xs text-brand-700 font-semibold">Promedio del Grupo</p>
