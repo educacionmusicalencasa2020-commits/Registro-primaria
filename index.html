@@ -352,7 +352,7 @@
                     <div class="lg:col-span-5 space-y-5">
                         <div class="bg-white rounded-2xl shadow-xs border border-slate-200 p-4 sm:p-5">
                             <h3 class="text-base font-bold text-slate-800 mb-1">Puntajes Máximos del Nivel</h3>
-                            <p class="text-xs text-slate-500 mb-4">Define los puntos totales de la prueba y de cada tarea para <strong id="configGradePeriodText">1.º Grado — I Periodo</strong>. Aplica a todas las secciones de este nivel en la institución actual.</p>
+                            <p class="text-xs text-slate-500 mb-4">Define los puntos totales de la prueba y de cada tarea para <strong id="configGradePeriodText">1.º Nivel — I Periodo</strong>. Aplica a todas las secciones de este nivel en la institución actual.</p>
 
                             <div class="space-y-3.5">
                                 <!-- Puntaje máximo de la Prueba -->
@@ -1030,7 +1030,7 @@
                     id: 'log_demo_1',
                     date: getTodayISO(),
                     scopeId: sec1.id,
-                    scopeLabel: `${sec1.name} (1.º Grado)`,
+                    scopeLabel: `${sec1.name} (1.º Nivel)`,
                     category: 'Desarrollo de Lección',
                     title: 'Introducción a conteo y agrupación de decenas',
                     notes: 'El grupo participó activamente con material concreto. Se refuerza lectura de cantidades con Matías.'
@@ -1595,8 +1595,8 @@
             const cfg = getActiveLevelConfig();
             const sec = getActiveSection();
 
-            document.getElementById('configGradeLabel').textContent = `${grade}.º Grado`;
-            document.getElementById('configGradePeriodText').textContent = `${grade}.º Grado — ${periodName}`;
+            document.getElementById('configGradeLabel').textContent = `${grade}.º Nivel`;
+            document.getElementById('configGradePeriodText').textContent = `${grade}.º Nivel — ${periodName}`;
             document.getElementById('activeSectionTitle').textContent = sec ? sec.name : '';
             document.getElementById('studentsSectionHeader').textContent = sec ? sec.name : '';
 
@@ -1884,7 +1884,7 @@ function saveEditedStudent(studentId) {
         function openAddSectionModal() {
             const grade = getActiveGrade();
             const count = getSectionsForCurrentGrade().length + 1;
-            document.getElementById('modalNewSecGrade').textContent = `${grade}.º Grado`;
+            document.getElementById('modalNewSecGrade').textContent = `${grade}.º Nivel`;
             document.getElementById('newSectionNameInput').value = `${grade}-${count}`;
             document.getElementById('addSectionModal').classList.remove('hidden');
         }
@@ -2368,7 +2368,7 @@ function saveEditedStudent(studentId) {
             const scopeSelect = document.getElementById('logbookScopeSelect');
             const currentScopeVal = scopeSelect.value;
             scopeSelect.innerHTML = `
-                ${sec ? `<option value="${sec.id}">Sección ${escapeHTML(sec.name)} (${grade}.º Grado)</option>` : ''}
+                ${sec ? `<option value="${sec.id}">Sección ${escapeHTML(sec.name)} (${grade}.º Nivel)</option>` : ''}
                 <option value="GENERAL">General Institución</option>
             `;
             if (currentScopeVal && Array.from(scopeSelect.options).some(o => o.value === currentScopeVal)) {
@@ -2467,7 +2467,7 @@ function saveEditedStudent(studentId) {
 
             const scopeLabel = scopeId === 'GENERAL'
                 ? 'General Institución'
-                : (sec && sec.id === scopeId ? `${sec.name} (${grade}.º Grado)` : 'Sección');
+                : (sec && sec.id === scopeId ? `${sec.name} (${grade}.º Nivel)` : 'Sección');
 
             if (editId) {
                 const idx = inst.logbook.findIndex(item => item.id === editId);
@@ -3380,7 +3380,7 @@ function guardarEdicionIndicadorCotidiano(obsId, period) {
             const passing = inst.passingGrade || 65;
             const isApproved = g.finalGrade >= passing;
             const periodName = getActivePeriod() === 'P1' ? 'I Periodo' : 'II Periodo';
-            const gradeName = `${getActiveGrade()}.º Grado`;
+            const gradeName = `${getActiveGrade()}.º Nivel`;
             const teacherNote = record.reportNotes?.[student.id] || '';
 
             // Detalle de observaciones de cotidiano para este estudiante
