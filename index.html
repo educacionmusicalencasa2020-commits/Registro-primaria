@@ -412,7 +412,13 @@
                         </div>
 
                         <!-- Formulario agregar un estudiante -->
-                        <form onsubmit="addSingleStudent(event)" class="flex gap-2 mb-4">
+                       <form onsubmit="addSingleStudent(event)" class="flex flex-col sm:flex-row gap-2 mb-4">
+                            <input
+  type="text"
+  id="newStudentCedula"
+  placeholder="Cédula (Ej. 1-1234-5678)"
+  class="w-full sm:w-48 rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:border-brand-500 focus:outline-none"
+/> 
                             <input type="text" id="newStudentNameInput" placeholder="Nombre completo del estudiante (Ej. Mora Rojas Sofía)" class="flex-1 bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500" required>
                             <button type="submit" class="bg-brand-600 hover:bg-brand-700 active:bg-brand-800 text-white font-semibold text-sm px-4 py-2.5 rounded-xl shadow-xs transition shrink-0">
                                 + Agregar
@@ -1637,23 +1643,49 @@
         }
 
         function addSingleStudent(e) {
-            e.preventDefault();
-            const input = document.getElementById('newStudentNameInput');
-            const name = input.value.trim();
-            if (!name) return;
+  e.preventDefault();
+  const input = document.getElementById('newStudentNameInput');
+  const cedulaInput = document.getElementById('newStudentCedula');
+  const name = input ? input.value.trim() : '';
+  const cedula = cedulaInput ? cedulaInput.value.trim() : '';
 
-            const sec = getActiveSection();
-            sec.students.push({
-                id: 'st_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
-                name: name
-            });
-            sec.students.sort((a, b) => a.name.localeCompare(b.name, 'es'));
-            input.value = '';
-            saveState();
-            renderAllSelectors();
-            renderConfigTab();
-            showToast('Estudiante agregado', 'success');
-        }
+  if (!name && !cedula) {
+    showToast('Ingresa el número de cédula o el nombre y apellidos', 'error');
+    return;
+  }
+
+  const sec = getActiveSection();
+  if (!sec || !Array.isArray(sec.students)) return;
+
+  const cedulaNorm = cedula.replace(/\s+/g, '').toLowerCase();
+  if (cedulaNorm) {
+    const duplicado = sec.students.some(
+      st => (st.cedula || '').replace(/\s+/g, '').toLowerCase() === cedulaNorm
+    );
+    if (duplicado) {
+      showToast('Ya existe un estudiante con esa cédula en esta sección', 'error');
+      return;
+    }
+  }
+
+  const displayName = name || `Cédula: ${cedula}`;
+
+  sec.students.push({
+    id: 'st_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
+    name: displayName,
+    cedula: cedula
+  });
+
+  sec.students.sort((a, b) => a.name.localeCompare(b.name, 'es'));
+
+  if (input) input.value = '';
+  if (cedulaInput) cedulaInput.value = '';
+
+  saveState();
+  renderAllSelectors();
+  renderConfigTab();
+  showToast('Estudiante agregado', 'success');
+}
 
         function removeStudent(studentId) {
             openCustomConfirm('Eliminar estudiante', '¿Seguro que deseas quitar a este estudiante de la sección?', () => {
