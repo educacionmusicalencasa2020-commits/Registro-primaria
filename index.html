@@ -1450,29 +1450,91 @@
             const tasksPct = totalTasksMax > 0
                 ? Math.min(10, (totalTasksObtained / totalTasksMax) * 10)
                 : 0;
+function isArtSubjectInstitution(inst) {
+  const subj = (inst?.subject || '').toLowerCase().trim();
+  return subj.includes('artes');
+}
 
-            // 4. PRUEBA ÚNICA DEL PERIODO (25%)
-            const examObtained = parseFloat(record.exams?.[studentId]) || 0;
-            const examMax = parseFloat(cfg.examMax) || 1;
-            const examPct = examMax > 0
-                ? Math.min(25, (examObtained / examMax) * 25)
-                : 0;
+function getActiveProjectStages(inst, grade, period) {
+  if (!inst) return [];
+  inst.levelConfigs = inst.levelConfigs || {};
+  inst.levelConfigs[grade] = inst.levelConfigs[grade] || {};
+  const cfg = inst.levelConfigs[grade][period] || {
+    examMax: 25,
+    task1Max: 10,
+    task2Max: 10,
+    task3Max: 10
+  };
 
-            // TOTAL FINAL (100%)
-            const finalGrade = attendancePct + dailyWorkPct + tasksPct + examPct;
+  if (!Array.isArray(cfg.projectStages) || cfg.projectStages.length !== 3) {
+    cfg.projectStages = [1, 2, 3].map((n, i) => ({
+      id: `stage_${n}`,
+      name: cfg.projectStages?.[i]?.name || `Etapa ${n}`,
+      indicators: Array.isArray(cfg.projectStages?.[i]?.indicators)
+        ? cfg.projectStages[i].indicators
+        : []
+    }));
+  }
+  inst.levelConfigs[grade][period] = cfg;
+  return cfg.projectStages;
+}
+            // 4. PRUEBA DEL PERIODO (25%) O PROYECTO 3 ETAPAS (25%) EN ARTES PLÁSTICAS
+const activeInst = getActiveInstitution();
+const activeGrade = activeInst?.ui?.activeGrade || '1';
+const activePeriod = activeInst?.ui?.activePeriod || 'P1';
 
-            return {
-                attendancePct: round2(attendancePct),
-                dailyWorkPct: round2(dailyWorkPct),
-                tasksPct: round2(tasksPct),
-                examPct: round2(examPct),
-                finalGrade: round2(finalGrade),
-                obsEvaluatedCount,
-                attBreakdown: { attDaysEvaluated, countP, countT, countAJ, countAI },
-                tasksBreakdown: { t1, t2, t3, totalTasksObtained, totalTasksMax },
-                examBreakdown: { examObtained, examMax }
-            };
-        }
+let examPct = 0;
+let examBreakdown = { examObtained: 0, examMax: parseFloat(cfg.examMax) || 25 };
+
+if (isArtSubjectInstitution(activeInst)) {
+  const stages = getActiveProjectStages(activeInst, activeGrade, activePeriod);
+  const stProject = record.projectScores?.[studentId] || {};
+  let projectMax = 0;
+  let projectEarned = 0;
+
+  stages.forEach(stage => {
+    (stage.indicators || []).forEach(ind => {
+      const indMax = Math.max(0, parseFloat(ind.maxPoints) || 0);
+      const raw = parseFloat(stProject[ind.id]);
+      const earned = isNaN(raw) ? 0 : Math.min(Math.max(0, raw), indMax);
+      projectMax += indMax;
+      projectEarned += earned;
+    });
+  });
+
+  examPct = projectMax > 0 ? Math.min(25, (projectEarned / projectMax) * 25) : 0;
+  examBreakdown = {
+    isProject: true,
+    examObtained: round2(projectEarned),
+    examMax: round2(projectMax)
+  };
+} else {
+  const examObtained = parseFloat(record.exams?.[studentId]) || 0;
+  const examMax = parseFloat(cfg.examMax) || 1;
+  examPct = examMax > 0
+    ? Math.min(25, (examObtained / examMax) * 25)
+    : 0;
+  examBreakdown = {
+    isProject: false,
+    examObtained,
+    examMax
+  };
+}
+
+// TOTAL FINAL (100%)
+const finalGrade = attendancePct + dailyWorkPct + tasksPct + examPct;
+
+return {
+  attendancePct: round2(attendancePct),
+  dailyWorkPct: round2(dailyWorkPct),
+  tasksPct: round2(tasksPct),
+  examPct: round2(examPct),
+  finalGrade: round2(finalGrade),
+  obsEvaluatedCount,
+  attBreakdown: { attDaysEvaluated, countP, countT, countAJ, countAI },
+  tasksBreakdown: { t1, t2, t3, totalTasksObtained, totalTasksMax },
+  examBreakdown
+};
 
         function round2(num) {
             return Math.round((num + Number.EPSILON) * 100) / 100;
@@ -2324,6 +2386,88 @@ ${st.inactive ? '<span class="px-1.5 py-0.5 text-[10px] font-semibold rounded bg
         // RENDER PESTAÑA 4: TAREAS (10%) Y PRUEBA DEL PERIODO (25%)
         // =====================================================================
 
+            function addProjectIndicator(stageIndex) {
+  const inst = getActiveInstitution();
+  const grade = inst?.ui?.activeGrade || '1';
+  const period = inst?.ui?.activePeriod || 'P1';
+  const nameInput = document.getElementById(`newIndName_${stageIndex}`);
+  const ptsInput = document.getElementById(`newIndPts_${stageIndex}`);
+
+  const title = (nameInput?.value || '').trim();
+  const maxPoints = parseFloat(ptsInput?.value);
+
+  if (!title) {
+    showToast('Escribe el nombre del indicador', 'error');
+    return;
+  }
+  if (isNaN(maxPoints) || maxPoints <= 0) {
+    showToast('Ingresa un puntaje máximo mayor a 0', 'error');
+    return;
+  }
+
+  const stages = getActiveProjectStages(inst, grade, period);
+  if (!stages[stageIndex]) return;
+
+  stages[stageIndex].indicators.push({
+    id: 'ind_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
+    title,
+    maxPoints: round2(maxPoints)
+  });
+
+  if (nameInput) nameInput.value = '';
+  if (ptsInput) ptsInput.value = '';
+
+  saveState();
+  renderTasksAndExamTab();
+  showToast('Indicador agregado al proyecto', 'success');
+}
+
+function deleteProjectIndicator(stageIndex, indicatorId) {
+  const inst = getActiveInstitution();
+  const grade = inst?.ui?.activeGrade || '1';
+  const period = inst?.ui?.activePeriod || 'P1';
+  const stages = getActiveProjectStages(inst, grade, period);
+  if (!stages[stageIndex]) return;
+
+  stages[stageIndex].indicators = (stages[stageIndex].indicators || []).filter(
+    ind => ind.id !== indicatorId
+  );
+
+  saveState();
+  renderTasksAndExamTab();
+}
+
+function updateProjectStageName(stageIndex, newName) {
+  const inst = getActiveInstitution();
+  const grade = inst?.ui?.activeGrade || '1';
+  const period = inst?.ui?.activePeriod || 'P1';
+  const stages = getActiveProjectStages(inst, grade, period);
+  if (!stages[stageIndex]) return;
+
+  stages[stageIndex].name = (newName || '').trim() || `Etapa ${stageIndex + 1}`;
+  saveState();
+}
+
+function updateStudentProjectIndicator(studentId, indicatorId, rawVal, maxAllowed) {
+  const record = getActiveRecord();
+  if (!record.projectScores) record.projectScores = {};
+  if (!record.projectScores[studentId]) record.projectScores[studentId] = {};
+
+  if (rawVal === '') {
+    delete record.projectScores[studentId][indicatorId];
+  } else {
+    let num = parseFloat(rawVal);
+    if (isNaN(num) || num < 0) num = 0;
+    if (num > maxAllowed) {
+      num = maxAllowed;
+      showToast(`El puntaje máximo de este indicador es ${maxAllowed} pts`, 'info');
+    }
+    record.projectScores[studentId][indicatorId] = num;
+  }
+
+  saveState();
+  renderTasksAndExamTab();
+}
         function renderTasksAndExamTab() {
             const sec = getActiveSection();
             const record = getActiveRecord();
@@ -2390,28 +2534,130 @@ ${st.inactive ? '<span class="px-1.5 py-0.5 text-[10px] font-semibold rounded bg
                 </table>
             `;
 
-           examContainer.innerHTML = sec.students.map((st, idx) => {
+          const activeInst = getActiveInstitution();
+const activeGrade = activeInst?.ui?.activeGrade || '1';
+const activePeriod = activeInst?.ui?.activePeriod || 'P1';
+
+if (isArtSubjectInstitution(activeInst)) {
+  const stages = getActiveProjectStages(activeInst, activeGrade, activePeriod);
+  let totalProjectMax = 0;
+  const allIndicators = [];
+  stages.forEach((stStage, sIdx) => {
+    (stStage.indicators || []).forEach(ind => {
+      totalProjectMax += parseFloat(ind.maxPoints) || 0;
+      allIndicators.push({ ...ind, stageIndex: sIdx, stageName: stStage.name });
+    });
+  });
+
+  const stagesConfigHTML = stages.map((stage, sIdx) => {
+    const indItems = (stage.indicators || []).map(ind => `
+      <div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs">
+        <span class="font-medium text-slate-800 truncate">${escapeHTML(ind.title)}</span>
+        <div class="flex items-center gap-2 shrink-0">
+          <span class="font-bold text-rose-700">${ind.maxPoints} pts</span>
+          <button type="button" onclick="deleteProjectIndicator(${sIdx}, '${ind.id}')" class="text-rose-500 hover:text-rose-700 font-bold" title="Eliminar indicador">✕</button>
+        </div>
+      </div>
+    `).join('');
+
+    return `
+      <div class="border border-slate-200 rounded-xl p-3 space-y-2 bg-white">
+        <div class="flex items-center justify-between gap-2">
+          <input type="text" value="${escapeHTML(stage.name)}" onchange="updateProjectStageName(${sIdx}, this.value)"
+            class="font-bold text-sm text-slate-800 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 flex-1" />
+          <span class="text-[11px] font-semibold text-slate-500 shrink-0">Etapa ${sIdx + 1} de 3</span>
+        </div>
+        <div class="space-y-1.5">
+          ${indItems || '<p class="text-[11px] text-slate-400">Sin indicadores aún en esta etapa.</p>'}
+        </div>
+        <div class="flex flex-col sm:flex-row gap-1.5 pt-1">
+          <input type="text" id="newIndName_${sIdx}" placeholder="Nuevo indicador..."
+            class="flex-1 text-xs border border-slate-300 rounded-lg px-2 py-1.5" />
+          <input type="number" id="newIndPts_${sIdx}" min="0.5" step="0.5" placeholder="Pts máx"
+            class="w-20 text-xs border border-slate-300 rounded-lg px-2 py-1.5 text-center" />
+          <button type="button" onclick="addProjectIndicator(${sIdx})"
+            class="px-2.5 py-1.5 text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white rounded-lg shrink-0">
+            + Indicador
+          </button>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  const studentRowsHTML = sec.students.map((st, idx) => {
+    const grades = calculateStudentGrades(st.id);
+    const stScores = record.projectScores?.[st.id] || {};
+
+    const inputsHTML = allIndicators.map(ind => {
+      const val = stScores[ind.id] ?? '';
+      return `
+        <div class="flex items-center justify-between gap-2 text-xs py-1 border-b border-slate-100 last:border-b-0">
+          <span class="text-slate-700 truncate" title="${escapeHTML(ind.stageName + ': ' + ind.title)}">
+            <strong class="text-slate-500">[E${ind.stageIndex + 1}]</strong> ${escapeHTML(ind.title)}
+          </span>
+          <div class="flex items-center gap-1 shrink-0">
+            <input type="number" ${st.inactive ? 'disabled' : ''} min="0" max="${ind.maxPoints}" step="0.5" value="${val}"
+              onchange="updateStudentProjectIndicator('${st.id}', '${ind.id}', this.value, ${ind.maxPoints})"
+              class="w-16 text-center bg-slate-50 border border-slate-300 rounded-lg py-1 text-xs font-bold" />
+            <span class="text-[11px] text-slate-400">/${ind.maxPoints}</span>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    return `
+      <div class="p-3 space-y-2 ${st.inactive ? 'opacity-50 bg-slate-100' : 'bg-white'}">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-6 h-6 rounded-lg bg-slate-100 text-slate-600 text-xs font-bold flex items-center justify-center shrink-0">${idx + 1}</span>
+            <span class="text-sm font-semibold text-slate-800 truncate">${escapeHTML(st.name)}</span>
+          </div>
+          <span class="px-2 py-1 rounded-lg bg-rose-100 text-rose-900 font-extrabold text-xs shrink-0">
+            ${grades.examPct.toFixed(2)}%
+          </span>
+        </div>
+        ${allIndicators.length > 0
+          ? `<div class="pl-2 border-l-2 border-rose-200 space-y-0.5">${inputsHTML}</div>`
+          : `<p class="text-xs text-slate-400 pl-8">Agrega indicadores en las etapas para calificar.</p>`
+        }
+      </div>
+    `;
+  }).join('');
+
+  examContainer.innerHTML = `
+    <div class="p-3 bg-rose-50/60 border-b border-slate-200 space-y-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-bold uppercase text-rose-900">Proyecto (3 Etapas = 25%)</span>
+        <span class="text-xs font-bold text-rose-800">Total indicadores: ${round2(totalProjectMax)} pts</span>
+      </div>
+      <div class="space-y-2.5">${stagesConfigHTML}</div>
+    </div>
+    <div class="divide-y divide-slate-100">${studentRowsHTML}</div>
+  `;
+} else {
+  examContainer.innerHTML = sec.students.map((st, idx) => {
     const rawScore = record.exams?.[st.id] ?? '';
     const grades = calculateStudentGrades(st.id);
     return `
-        <div class="p-3 sm:px-4 flex items-center justify-between gap-3 transition ${st.inactive ? 'opacity-50 bg-slate-100' : 'bg-white hover:bg-slate-50'}">
-            <div class="flex items-center gap-2.5 min-w-0">
-                <span class="w-6 h-6 rounded-lg bg-slate-100 text-slate-600 text-xs font-bold flex items-center justify-center shrink-0">${idx + 1}</span>
-                <span class="text-sm font-medium truncate ${st.inactive ? 'line-through text-slate-400' : 'text-slate-800'}">${escapeHTML(st.name)}</span>
-                ${st.inactive ? '<span class="ml-1.5 px-1.5 py-0.5 text-[10px] font-semibold rounded bg-amber-100 text-amber-800 shrink-0">Trasladado</span>' : ''}
-            </div>
-            <div class="flex items-center gap-2 shrink-0">
-                <div class="flex items-center gap-1">
-                    <input type="number" ${st.inactive ? 'disabled' : ''} min="0" max="${cfg.examMax}" step="0.5" value="${rawScore}" placeholder="0"
-                        onchange="updateStudentExam('${st.id}', this.value, ${cfg.examMax})"
-                        class="w-20 text-center bg-slate-50 border border-slate-300 rounded-lg py-1.5 text-sm font-bold focus:bg-white focus:ring-2 focus:ring-rose-400 outline-none ${st.inactive ? 'opacity-50 cursor-not-allowed bg-slate-200' : ''}">
-                    <span class="text-xs text-slate-400">/${cfg.examMax}</span>
-                </div>
-                <span class="w-16 text-center bg-rose-100 text-rose-900 font-extrabold text-xs py-1.5 rounded-lg">${grades.examPct.toFixed(2)}</span>
-            </div>
+      <div class="p-3 sm:px-4 flex items-center justify-between gap-3 transition ${st.inactive ? 'opacity-50 bg-slate-100' : 'bg-white'}">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="w-6 h-6 rounded-lg bg-slate-100 text-slate-600 text-xs font-bold flex items-center justify-center shrink-0">${idx + 1}</span>
+          <span class="text-sm font-medium truncate ${st.inactive ? 'line-through text-slate-400' : 'text-slate-800'}">${escapeHTML(st.name)}</span>
+          ${st.inactive ? '<span class="ml-1.5 px-1.5 py-0.5 text-[10px] font-semibold rounded bg-amber-100 text-amber-800 shrink-0">Inactivo</span>' : ''}
         </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <div class="flex items-center gap-1">
+            <input type="number" ${st.inactive ? 'disabled' : ''} min="0" max="${cfg.examMax}" step="0.5" value="${rawScore}"
+              onchange="updateStudentExam('${st.id}', this.value, ${cfg.examMax})"
+              class="w-20 text-center bg-slate-50 border border-slate-300 rounded-lg py-1.5 text-sm font-bold focus:bg-white" />
+            <span class="text-xs text-slate-400">/${cfg.examMax}</span>
+          </div>
+          <span class="w-16 text-center bg-rose-100 text-rose-900 font-extrabold text-xs py-1.5 rounded-lg">${grades.examPct.toFixed(2)}%</span>
+        </div>
+      </div>
     `;
-}).join('');
+  }).join('');
+}
         }
 
         function updateStudentTask(studentId, taskKey, rawVal, maxAllowed) {
