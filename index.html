@@ -7,6 +7,7 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title>Registro de Calificaciones — Primaria (1.º a 6.º)</title>
+    <link rel="manifest" href="./manifest.json">
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4287,6 +4288,15 @@ const activeStudents = sec ? sec.students.filter(st => !st.inactive) : [];
       cloudDocRef = null;
     }
   });
+</script>
+    <script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js')
+        .then(() => console.log('Modo offline listo'))
+        .catch((err) => console.error('Error al registrar SW:', err));
+    });
+  }
 </script>
 </body>
 </html>
