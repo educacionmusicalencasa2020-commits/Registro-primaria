@@ -2682,6 +2682,11 @@ if (isArtSubjectInstitution(activeInst)) {
             <span class="w-6 h-6 rounded-lg bg-slate-100 text-slate-600 text-xs font-bold flex items-center justify-center shrink-0">${idx + 1}</span>
             <span class="text-sm font-semibold text-slate-800 truncate">${escapeHTML(st.name)}</span>
           </div>
+          ${(() => {
+  const earnedProj = allIndicators.reduce((acc, ind) => acc + (parseFloat(stScores[ind.id]) || 0), 0);
+  const scale100 = totalProjectMax > 0 ? ((earnedProj / totalProjectMax) * 100).toFixed(2) : '0.00';
+  return `<span class="px-2 py-1 rounded-lg bg-slate-100 text-slate-800 font-bold text-xs shrink-0" title="Calificación de 0 a 100">Calif: ${scale100}</span>`;
+})()}
           <span class="px-2 py-1 rounded-lg bg-rose-100 text-rose-900 font-extrabold text-xs shrink-0">
             ${grades.examPct.toFixed(2)}%
           </span>
@@ -2722,6 +2727,12 @@ if (isArtSubjectInstitution(activeInst)) {
               class="w-20 text-center bg-slate-50 border border-slate-300 rounded-lg py-1.5 text-sm font-bold focus:bg-white" />
             <span class="text-xs text-slate-400">/${cfg.examMax}</span>
           </div>
+          ${(() => {
+  const earnedExam = parseFloat(rawScore) || 0;
+  const maxExam = parseFloat(cfg.examMax) || 0;
+  const scale100 = maxExam > 0 ? ((earnedExam / maxExam) * 100).toFixed(2) : '0.00';
+  return `<span class="px-2 py-1.5 text-center bg-slate-100 text-slate-800 font-bold text-xs rounded-lg shrink-0" title="Calificación de 0 a 100">Calif: ${scale100}</span>`;
+})()}
           <span class="w-16 text-center bg-rose-100 text-rose-900 font-extrabold text-xs py-1.5 rounded-lg">${grades.examPct.toFixed(2)}%</span>
         </div>
       </div>
