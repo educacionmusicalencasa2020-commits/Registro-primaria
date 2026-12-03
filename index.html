@@ -295,7 +295,7 @@
                         <span>3. Cotidiano (60%)</span>
                     </button>
                     <button onclick="switchTab('tasks_exam')" data-tab="tasks_exam" class="nav-tab-desktop flex items-center gap-2 px-3.5 py-3 text-sm font-semibold border-b-2 transition shrink-0">
-                        <span>4. Tareas(10%) y Prueba (25%)</span>
+                        <span id="navTabTasksExamDesktop">4. Tareas(10%) y Prueba (25%)</span>
                     </button>
                     <button onclick="switchTab('logbook')" data-tab="logbook" class="nav-tab-desktop flex items-center gap-2 px-3.5 py-3 text-sm font-semibold border-b-2 transition shrink-0">
                         <span>5. Bitácora</span>
@@ -340,9 +340,9 @@
                             <p class="text-[11px] text-amber-700 mt-0.5">Suma de 3 tareas</p>
                         </div>
                         <div class="bg-rose-50 border border-rose-100 rounded-xl p-3">
-                            <p class="text-xs text-rose-700 font-semibold">Prueba del Periodo</p>
+                            <p id="lblConfigExamCardTitle" class="text-xs text-rose-700 font-semibold">Prueba del Periodo</p>
                             <p class="text-xl font-extrabold text-rose-950 mt-0.5">25%</p>
-                            <p class="text-[11px] text-rose-600 mt-0.5">1 prueba por periodo</p>
+                            <p id="lblConfigExamCardSub" class="text-[11px] text-rose-600 mt-0.5">1 prueba por periodo</p>
                         </div>
                     </div>
                 </div>
@@ -358,7 +358,7 @@
                                 <!-- Puntaje máximo de la Prueba -->
                                 <div class="bg-rose-50/70 border border-rose-200 rounded-xl p-3.5">
                                     <label for="examMaxPointsInput" class="block text-xs font-bold text-rose-900 uppercase tracking-wide mb-1">
-                                        Puntos Totales de la Prueba (Vale 25%)
+                                        <span id="lblConfigExamInputTitle">Puntos Totales de la Prueba (Vale 25%)</span>
                                     </label>
                                     <div class="flex items-center gap-3">
                                         <input type="number" id="examMaxPointsInput" min="1" max="500" step="1" onchange="updateLevelConfig()" class="w-28 bg-white border border-rose-300 rounded-xl px-3 py-2 text-base font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500">
@@ -762,7 +762,7 @@
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z"/>
                     </svg>
-                    <span>Tar/Prue</span>
+                   <span id="navTabTasksExamMobile">Tar/Prue</span>
                 </button>
                 <button onclick="switchTab('logbook')" data-tab="logbook" class="nav-tab-mobile flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -1638,10 +1638,75 @@ return {
             document.getElementById('headerSchoolTitle').textContent = inst.school;
             document.getElementById('headerSubtitle').textContent = `${inst.teacher} • ${inst.subject} (${inst.year})`;
         }
+function applySubjectRubricLabels() {
+  const inst = getActiveInstitution();
+  if (!inst) return;
+  const isArt = isArtSubjectInstitution(inst);
 
+  const navDesktop = document.getElementById('navTabTasksExamDesktop');
+  if (navDesktop) {
+    navDesktop.textContent = isArt
+      ? '4. Tareas(10%) y Proyecto (25%)'
+      : '4. Tareas(10%) y Prueba (25%)';
+  }
+
+  const navMobile = document.getElementById('navTabTasksExamMobile');
+  if (navMobile) {
+    navMobile.textContent = isArt ? 'Tar/Proy' : 'Tar/Prue';
+  }
+
+  const cardTitle = document.getElementById('lblConfigExamCardTitle');
+  if (cardTitle) {
+    cardTitle.textContent = isArt ? 'Proyecto (3 Etapas)' : 'Prueba del Periodo';
+  }
+
+  const cardSub = document.getElementById('lblConfigExamCardSub');
+  if (cardSub) {
+    cardSub.textContent = isArt ? 'Indicadores por etapa' : '1 prueba por periodo';
+  }
+
+  const inputTitle = document.getElementById('lblConfigExamInputTitle');
+  if (inputTitle) {
+    inputTitle.textContent = isArt
+      ? 'Puntos Totales del Proyecto / Referencia (Vale 25%)'
+      : 'Puntos Totales de la Prueba (Vale 25%)';
+  }
+
+  const tabSection = document.getElementById('tab-tasks_exam');
+  if (tabSection) {
+    tabSection.querySelectorAll('h2, p, span, th, label').forEach(el => {
+      if (el.children.length > 0) return;
+      const txt = el.textContent.trim();
+      if (isArt && txt === 'Prueba del Periodo') {
+        el.textContent = 'Proyecto del Periodo';
+      } else if (!isArt && txt === 'Proyecto del Periodo') {
+        el.textContent = 'Prueba del Periodo';
+      }
+      if (isArt && txt === '1 prueba única configurada para este nivel.') {
+        el.textContent = 'Evaluación dividida en 3 etapas con indicadores.';
+      } else if (!isArt && txt === 'Evaluación dividida en 3 etapas con indicadores.') {
+        el.textContent = '1 prueba única configurada para este nivel.';
+      }
+    });
+  }
+
+  const summarySection = document.getElementById('tab-summary');
+  if (summarySection) {
+    summarySection.querySelectorAll('th').forEach(th => {
+      const txt = th.textContent.trim().toUpperCase();
+      if (isArt && txt.includes('PRUEBA (25%)')) {
+        th.textContent = th.textContent.replace(/PRUEBA\s*\(25%\)/i, 'PROYECTO (25%)');
+      } else if (!isArt && txt.includes('PROYECTO (25%)')) {
+        th.textContent = th.textContent.replace(/PROYECTO\s*\(25%\)/i, 'PRUEBA (25%)');
+      }
+    });
+  }
+}
+        
         function renderActiveTab() {
             const inst = getActiveInstitution();
             if (!inst) return;
+            applySubjectRubricLabels();
             const tab = inst.ui.activeTab;
             if (tab === 'config') renderConfigTab();
             else if (tab === 'attendance') renderAttendanceTab();
