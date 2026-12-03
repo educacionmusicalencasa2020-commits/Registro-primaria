@@ -1401,6 +1401,36 @@
         // CÁLCULOS DE CALIFICACIONES POR ESTUDIANTE
         // =====================================================================
 
+function isArtSubjectInstitution(inst) {
+  const subj = (inst?.subject || '').toLowerCase().trim();
+  return subj.includes('artes');
+}
+
+function getActiveProjectStages(inst, grade, period) {
+  if (!inst) return [];
+  inst.levelConfigs = inst.levelConfigs || {};
+  inst.levelConfigs[grade] = inst.levelConfigs[grade] || {};
+  const cfg = inst.levelConfigs[grade][period] || {
+    examMax: 25,
+    task1Max: 10,
+    task2Max: 10,
+    task3Max: 10
+  };
+
+  if (!Array.isArray(cfg.projectStages) || cfg.projectStages.length !== 3) {
+    cfg.projectStages = [1, 2, 3].map((n, i) => ({
+      id: `stage_${n}`,
+      name: cfg.projectStages?.[i]?.name || `Etapa ${n}`,
+      indicators: Array.isArray(cfg.projectStages?.[i]?.indicators)
+        ? cfg.projectStages[i].indicators
+        : []
+    }));
+  }
+  inst.levelConfigs[grade][period] = cfg;
+  return cfg.projectStages;
+}
+
+        
         function calculateStudentGrades(studentId) {
             const record = getActiveRecord();
             const cfg = getActiveLevelConfig();
@@ -1450,34 +1480,7 @@
             const tasksPct = totalTasksMax > 0
                 ? Math.min(10, (totalTasksObtained / totalTasksMax) * 10)
                 : 0;
-function isArtSubjectInstitution(inst) {
-  const subj = (inst?.subject || '').toLowerCase().trim();
-  return subj.includes('artes');
-}
 
-function getActiveProjectStages(inst, grade, period) {
-  if (!inst) return [];
-  inst.levelConfigs = inst.levelConfigs || {};
-  inst.levelConfigs[grade] = inst.levelConfigs[grade] || {};
-  const cfg = inst.levelConfigs[grade][period] || {
-    examMax: 25,
-    task1Max: 10,
-    task2Max: 10,
-    task3Max: 10
-  };
-
-  if (!Array.isArray(cfg.projectStages) || cfg.projectStages.length !== 3) {
-    cfg.projectStages = [1, 2, 3].map((n, i) => ({
-      id: `stage_${n}`,
-      name: cfg.projectStages?.[i]?.name || `Etapa ${n}`,
-      indicators: Array.isArray(cfg.projectStages?.[i]?.indicators)
-        ? cfg.projectStages[i].indicators
-        : []
-    }));
-  }
-  inst.levelConfigs[grade][period] = cfg;
-  return cfg.projectStages;
-}
             // 4. PRUEBA DEL PERIODO (25%) O PROYECTO 3 ETAPAS (25%) EN ARTES PLÁSTICAS
 const activeInst = getActiveInstitution();
 const activeGrade = activeInst?.ui?.activeGrade || '1';
@@ -1535,7 +1538,7 @@ return {
   tasksBreakdown: { t1, t2, t3, totalTasksObtained, totalTasksMax },
   examBreakdown
 };
-
+}
         function round2(num) {
             return Math.round((num + Number.EPSILON) * 100) / 100;
         }
