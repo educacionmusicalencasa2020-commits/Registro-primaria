@@ -1677,11 +1677,17 @@ function applySubjectRubricLabels() {
     tabSection.querySelectorAll('h2, p, span, th, label').forEach(el => {
       if (el.children.length > 0) return;
       const txt = el.textContent.trim();
-      if (isArt && txt === 'Prueba del Periodo') {
+
+      if (/^Prueba del Periodo\s*\(25%\)$/i.test(txt) && isArt) {
+        el.textContent = 'Proyecto del Periodo (25%)';
+      } else if (/^Proyecto del Periodo\s*\(25%\)$/i.test(txt) && !isArt) {
+        el.textContent = 'Prueba del Periodo (25%)';
+      } else if (txt === 'Prueba del Periodo' && isArt) {
         el.textContent = 'Proyecto del Periodo';
-      } else if (!isArt && txt === 'Proyecto del Periodo') {
+      } else if (txt === 'Proyecto del Periodo' && !isArt) {
         el.textContent = 'Prueba del Periodo';
       }
+
       if (isArt && txt === '1 prueba única configurada para este nivel.') {
         el.textContent = 'Evaluación dividida en 3 etapas con indicadores.';
       } else if (!isArt && txt === 'Evaluación dividida en 3 etapas con indicadores.') {
