@@ -549,7 +549,7 @@
                             <div>
                                 <h2 class="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2">
                                     <span class="w-2.5 h-5 bg-rose-500 rounded-full"></span>
-                                    Prueba del Periodo (25%)
+                                    <span id="lblExamBlockTitle">Prueba del Periodo (25%)</span>
                                 </h2>
                                 <p class="text-xs text-slate-500">1 prueba única configurada para este nivel.</p>
                             </div>
@@ -1672,22 +1672,18 @@ function applySubjectRubricLabels() {
       : 'Puntos Totales de la Prueba (Vale 25%)';
   }
 
+  const examBlockTitle = document.getElementById('lblExamBlockTitle');
+  if (examBlockTitle) {
+    examBlockTitle.textContent = isArt
+      ? 'Proyecto del Periodo (25%)'
+      : 'Prueba del Periodo (25%)';
+  }
+
   const tabSection = document.getElementById('tab-tasks_exam');
   if (tabSection) {
     tabSection.querySelectorAll('h2, p, span, th, label').forEach(el => {
       if (el.children.length > 0) return;
       const txt = el.textContent.trim();
-
-      if (/^Prueba del Periodo\s*\(25%\)$/i.test(txt) && isArt) {
-        el.textContent = 'Proyecto del Periodo (25%)';
-      } else if (/^Proyecto del Periodo\s*\(25%\)$/i.test(txt) && !isArt) {
-        el.textContent = 'Prueba del Periodo (25%)';
-      } else if (txt === 'Prueba del Periodo' && isArt) {
-        el.textContent = 'Proyecto del Periodo';
-      } else if (txt === 'Proyecto del Periodo' && !isArt) {
-        el.textContent = 'Prueba del Periodo';
-      }
-
       if (isArt && txt === '1 prueba única configurada para este nivel.') {
         el.textContent = 'Evaluación dividida en 3 etapas con indicadores.';
       } else if (!isArt && txt === 'Evaluación dividida en 3 etapas con indicadores.') {
@@ -1699,11 +1695,11 @@ function applySubjectRubricLabels() {
   const summarySection = document.getElementById('tab-summary');
   if (summarySection) {
     summarySection.querySelectorAll('th').forEach(th => {
-      const txt = th.textContent.trim().toUpperCase();
-      if (isArt && txt.includes('PRUEBA (25%)')) {
-        th.textContent = th.textContent.replace(/PRUEBA\s*\(25%\)/i, 'PROYECTO (25%)');
-      } else if (!isArt && txt.includes('PROYECTO (25%)')) {
-        th.textContent = th.textContent.replace(/PROYECTO\s*\(25%\)/i, 'PRUEBA (25%)');
+      const current = th.textContent;
+      if (isArt && /\bPRUEBA\b/i.test(current)) {
+        th.textContent = current.replace(/\bPRUEBA\b/gi, 'PROYECTO');
+      } else if (!isArt && /\bPROYECTO\b/i.test(current)) {
+        th.textContent = current.replace(/\bPROYECTO\b/gi, 'PRUEBA');
       }
     });
   }
